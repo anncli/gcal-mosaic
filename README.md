@@ -1,0 +1,54 @@
+# GCal Mosaic
+
+GCal Mosaic turns a year of calendar events into a portrait mosaic. Each day is a vertical strip, and each event keeps its calendar color or its individual color override. The artwork can use clock time or compress gaps within each day.
+
+## Run locally
+
+Use Node.js 22.12 or later and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address Vite prints. The playground starts with the current year in New York and all five sample calendars selected. Change the year, calendar selection, visible hours, time rendering mode, aspect ratio, or background to redraw the preview immediately.
+
+```sh
+npm test         # Run the Vitest suite once
+npm run build    # Type-check and generate dist/
+npm run preview  # Serve the production build locally
+```
+
+## Connect Google Calendar
+
+Demo data works without Google configuration. To enable the **Google Calendar** source locally:
+
+1. In a Google Cloud project, enable the **Google Calendar API**. Set up the Google Auth Platform consent screen, including Branding, Audience, and Data Access. For an external app in Testing, add the Google accounts you will use as test users. [Google Auth Platform setup](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid)
+2. Create an OAuth client of type **Web application**. Add the exact origin you open in the browser to **Authorized JavaScript origins**, typically `http://localhost:5173`. If you open `http://127.0.0.1:5173` or use another port, authorize that origin separately. The token popup uses the JavaScript origin and needs no redirect URI or client secret. If your server sets a Cross-Origin-Opener-Policy header, use `same-origin-allow-popups` for the authorization popup. [Web OAuth client setup](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid)
+3. Copy `.env.example` to `.env.local`, set `VITE_GOOGLE_CLIENT_ID` to the web client ID, and restart Vite. The client ID is public and Vite includes it in the frontend build. Select **Google Calendar**, then **Connect Google Calendar**. Demo and Google calendar selections are independent.
+
+Configure these read-only scopes in **Data Access**. [Google Calendar scopes](https://developers.google.com/workspace/calendar/api/auth)
+
+| Scope | Purpose |
+| --- | --- |
+| `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | Read available calendars, their colors, their visibility, and the primary calendar’s time zone. Also authorizes the standard color palette request. |
+| `https://www.googleapis.com/auth/calendar.events.readonly` | Read event times and color IDs for the selected calendars and year. |
+| `https://www.googleapis.com/auth/calendar.calendars.readonly` | Resolve custom event label colors through calendar properties. If you decline this scope, existing legacy event and calendar colors still work. |
+
+When access expires, use **Reconnect** to start a new Google authorization. **Disconnect** clears the local session and asks Google to revoke the grant. If revocation cannot be confirmed, you can remove access under [Google Account connections](https://myaccount.google.com/connections).
+
+## Stack
+
+React and TypeScript for the controls, Vite for local development and builds, CSS for the page, HTML Canvas for the artwork, Luxon for calendar dates and time zones, and Vitest for geometry tests.
+
+## Current status
+
+The playground generates a deterministic synthetic calendar in the browser for any year from 1900 to 2100. The five calendars include work, classes, exercise, social events, and holidays. The input has recurring schedules, seasonal changes, overlaps, overnight events, and all-day entries. The timed preview uses 07:00–23:00 by default and offers 3:4 and 2:3 portrait ratios.
+
+Demo data uses New York time. The Google source uses the primary calendar’s time zone, falling back to the browser time zone when needed. Whole-hour controls apply to both sources. All-day entries stay in the data model and are omitted from timed artwork.
+
+Tokens, calendar selections, and fetched events live in memory. The browser requests event identifiers, status, time bounds, and color references directly from Google. It does not request event titles, descriptions, locations, or attendees. Calendar data is never logged or sent to an application server or analytics service. Switching to Demo data keeps the Google session in memory until disconnect, expiry, or a page reload.
+
+The Google source is a snapshot for the session. Calendar details and colors depend on the user’s access and what Google returns. Calendars with only free/busy access cannot supply events for the mosaic. Image export remains future work.
+
+See [DESIGN.md](DESIGN.md) for the rendering rules, current defaults, and open design questions.

@@ -1,0 +1,65 @@
+# GCal Mosaic design
+
+## Product vision
+
+A calendar’s colors become the material for a piece of generative art, much like daily measurements become rows of color in a temperature blanket. The playground supports read-only Google Calendar access alongside synthetic data. People can select a year and calendars and customize the artwork. High-resolution export is a future milestone. Calendar processing happens locally in the browser without persistent storage of private calendar data.
+
+## Requirements for the playground
+
+- Use synthetic data that reproduces the same schedule for the same year. Include recurring, irregular, overlapping, multi-day, and all-day entries with seasonal differences in activity.
+- Keep provider-specific data separate from the mosaic engine. Geometry takes normalized events and a render configuration and returns rectangles. The canvas renderer paints them using the supplied colors.
+- Arrange the months in chronological order and the dates in each month from left to right. Time runs downward. Preserve event order and relative occupied durations within each day’s visible window.
+- Clip timed events to each day and to the visible window. When events overlap, divide only the overlapping time side by side. A single active event fills the full day width.
+- Paint unscheduled time with the chosen background. Keep the default artwork free of gutters, month and day outlines, titles, dates, and labels. All-day entries stay available in the normalized input for later experiments.
+- Provide live controls for year, calendars, visible hours, time rendering mode, portrait aspect ratio, and background color. Both data sources share these controls and the browser preview.
+
+## Architecture
+
+| Location | Responsibility |
+| --- | --- |
+| `src/mosaic/types.ts` | Provider-independent calendar metadata, events, render configuration, and rectangles. Calendar IDs identify calendars. Event IDs are unique within a calendar. |
+| `src/data/mockCalendar.ts` | Generates calendar metadata and synthetic events from a year and a fixed time zone. Work meetings, classes, and social events supply color overrides. Other entries use their calendar colors. |
+| `src/data/googleAuth.ts` | Loads Google Identity Services when the Google source is selected and requests a short-lived token using the popup token model. |
+| `src/data/googleCalendar.ts` | Reads calendar and event data with restricted field masks, resolves colors, normalizes times, and caches results for the current grant. |
+| `src/data/useGoogleCalendar.ts` | Owns the connection, selection, expiry, retry and loading state for the Google source. |
+| `src/mosaic/geometry.ts` | Computes rectangles in logical canvas coordinates. Uses a half-open interval `[start, end)` with Unix-millisecond timestamps and derives the visible windows from civil dates in the configured time zone. |
+| `src/mosaic/canvas.ts` | Fills the canvas background and paints the rectangles. Shared edges round to the same backing pixel to avoid raster gaps. |
+| `src/App.tsx` | Holds the playground settings, regenerates the preview, and sizes the backing canvas to the displayed dimensions and device pixel ratio. |
+
+Each clipped start or end can change the set of active events. Between those boundaries the day is divided into equal widths. Lanes are ordered by original event start, then end, calendar ID, and event ID. An event may shift lanes as others enter or leave. An event ending at the same instant another starts never overlaps it.
+
+## Google Calendar data
+
+The browser sends tokens to the Google Calendar REST API and keeps them in memory. Required scopes are `calendar.calendarlist.readonly` and `calendar.events.readonly`, with `calendar.calendars.readonly` requested for custom label colors. The last scope is optional at consent, since it reads additional calendar properties through `Calendars.get`. The app requests only each label’s ID and background color from that endpoint, and only on selected calendars that return labeled events. The web client setup is documented in [README.md](README.md). [Google token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model), [Calendars.get authorization](https://developers.google.com/workspace/calendar/api/v3/reference/calendars/get)
+
+`CalendarList.list` includes hidden calendars with event-reading access so they can be selected manually. Calendars marked selected and visible in Google are preselected. An initially empty Google selection stays empty until the user selects a calendar. The primary calendar determines the rendering zone even when its checkbox is off. [Calendar list resource](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList)
+
+`Events.list` uses `singleEvents=true` and pages through all results for each included calendar. The query runs from local Jan 1 through local Jan 1 of the following year in the primary calendar’s zone. Google filters by the event’s exclusive end and start bounds, so events can straddle the query boundaries. Normalization keeps original timestamps and interprets all-day start and exclusive end dates in the source calendar’s time zone. Geometry clips normalized events to each day’s visible hours and omits all-day entries. [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), [Calendar time zones](https://developers.google.com/workspace/calendar/api/concepts/events-calendars)
+
+Color resolution starts with `eventLabelId` matched against that calendar’s label properties, then uses legacy `colorId` from `Colors.get`. The calendar background is next, with the standard calendar palette as a backup if its background is missing, followed by a neutral gray. Label IDs and legacy colors are requested together in the read response. Google documents `eventLabelVersion` for event writes. An inaccessible or undefined label falls back to the available legacy or calendar color. [Events resource](https://developers.google.com/workspace/calendar/api/v3/reference/events), [Color definitions](https://developers.google.com/workspace/calendar/api/v3/reference/colors/get), [Google Calendar release notes](https://developers.google.com/workspace/calendar/release-notes)
+
+The cache is keyed by calendar, year, and rendering zone within a connection. Switching data source, year, or selection discards outdated preview results. Requests already started for a selected calendar can finish and be reused during the connection. Disconnect or expiry aborts outstanding requests and clears the cache. The API requests bypass the browser HTTP cache. Private event text and attendee fields are outside the requested field mask. Failed calendar event loads can be retried without re-fetching successful results. Edits made in Google during a session appear after reconnecting. Events shared across selected calendars can appear once per calendar because the mosaic preserves each calendar’s copy and color.
+
+## Time rendering modes
+
+**Clock time** is the default. Positions and heights are proportional to elapsed time in the visible window, including on clock-change days.
+
+**Compressed** gives the artwork a denser, more woven appearance. Within each visible day, the geometry engine uses the union of timed events from selected calendars to identify occupied time. It gives occupied intervals their full weight and gaps 20% of their original duration, including gaps at the start and end of the window. It normalizes the resulting piecewise-linear timeline to the full day height and applies that same mapping to every event in the day. Occupied durations remain proportional within a day, and overlapping events keep their shared vertical extent and existing lanes. Empty days show the background.
+
+Compressed days have their own scales. Equal clock times can appear at different heights, and equal durations can produce different rectangle heights across days. The gap weight is configurable in the engine through `unoccupiedTimeScale` from 0 to 1. The playground exposes the mode selector and uses the default weight of `0.2`.
+
+## Provisional rendering decisions
+
+- The preview starts at 3:4 with twelve equal regions in a 3-column by 4-row grid. The 2:3 option changes the canvas proportions and keeps the same monthly arrangement. The geometry also accepts a different column count.
+- Within each month its actual day count divides the full width. February’s day strips are a little wider than January’s, and leap-day years give February a 29th strip. There are no placeholder dates.
+- The sample calendar uses `America/New_York` regardless of browser location. The UI opens to the current year there and shares the selected year with Google mode. Both modes allow whole-hour windows, with 24:00 meaning the following midnight. Defaults are 07:00–23:00 and a warm off-white background (`#F3EFE6`).
+- A full clock-change day can span 23 or 25 hours. Both occurrences of a repeated hour are included when in view. For an ambiguous window boundary the earlier instant is used, and nonexistent clock times follow the time zone’s forward adjustment.
+- The canvas is sized for the live preview. Very thin or short rectangles can round to zero backing pixels. Event geometry retains fractional coordinates for future rendering at export sizes.
+
+## Open design questions
+
+- Should day widths vary with month length, as they do now, or use a common width and give unused month-end space a visual treatment?
+- Which visible-hour defaults and background work across calendars with sparse, dense, or primarily evening activity?
+- Should an optional all-day treatment appear as a separate strip, as a background layer, or elsewhere in the composition?
+- Should the viewer be able to override the primary calendar’s time zone? Should equal wall-clock times align on clock-change days?
+- Which export sizes, file formats, and optional presentation details best serve sharing and printing?

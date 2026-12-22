@@ -1,0 +1,42 @@
+export interface CalendarMetadata {
+  id: string
+  name: string
+  color: string
+}
+
+export interface CalendarEvent {
+  id: string
+  calendarId: string
+  /** Inclusive start and exclusive end, in Unix milliseconds. */
+  startMs: number
+  endMs: number
+  color: string
+  allDay: boolean
+}
+
+export type TimeMode = 'clock' | 'compressed'
+
+export interface MosaicConfig {
+  year: number
+  timeZone: string
+  calendarIds: readonly string[]
+  visibleStartHour: number
+  /** Use 24 for midnight at the end of the day. */
+  visibleEndHour: number
+  /** Defaults to clock time. */
+  timeMode?: TimeMode
+  /** The fraction of each gap retained in compressed mode, from 0 to 1. Defaults to 0.2. */
+  unoccupiedTimeScale?: number
+  monthColumns: number
+  width: number
+  height: number
+  backgroundColor: string
+}
+
+export interface RenderableRectangle {
+  x: number
+  y: number
+  width: number
+  height: number
+  color: string
+}
