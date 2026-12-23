@@ -1,7 +1,9 @@
 import { DateTime } from 'luxon'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { brand, brandColumnGradients } from './brand'
 import { generateMockEvents, mockCalendars, mockTimeZone } from './data/mockCalendar'
 import { useGoogleCalendar } from './data/useGoogleCalendar'
+import { ExportDialog } from './ExportDialog'
 import { paintMosaic } from './mosaic/canvas'
 import { defaultMosaicSettings } from './mosaic/config'
 import { calculateMosaic } from './mosaic/geometry'
@@ -99,6 +101,7 @@ export function App() {
   const [backgroundStyle, setBackgroundStyle] = useState<BackgroundStyle>(defaultMosaicSettings.backgroundStyle)
   const [backgroundColor, setBackgroundColor] = useState(defaultMosaicSettings.backgroundColor)
   const [showMonthLabels, setShowMonthLabels] = useState<boolean>(defaultMosaicSettings.showMonthLabels)
+  const [exportOpen, setExportOpen] = useState(false)
 
   const usingGoogle = source === 'google'
   const google = useGoogleCalendar(usingGoogle, year)
@@ -127,6 +130,7 @@ export function App() {
     backgroundStyle,
     showMonthLabels,
   }), [geometryConfig, backgroundColor, backgroundStyle, showMonthLabels])
+  const exportAvailable = !usingGoogle || (google.connected && !google.loadingCatalog && !google.catalogError && !google.loadingEvents)
 
   let previewStatus = `${year} mosaic`
   if (usingGoogle && !google.connected) previewStatus = 'Connect Google Calendar to preview'
@@ -148,8 +152,10 @@ export function App() {
       <header className="site-header">
         <div className="page-width header-inner">
           <div className="wordmark">
-            <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-            <span>GCal Mosaic</span>
+            <span className="brand-mark" aria-hidden="true" style={{ backgroundColor: brand.markColor, padding: brand.markPadding }}>
+              {brandColumnGradients.map((backgroundImage) => <i key={backgroundImage} style={{ backgroundImage }} />)}
+            </span>
+            <span>{brand.name}</span>
           </div>
           <span className="data-source">{sourceLabel}</span>
         </div>
@@ -157,8 +163,13 @@ export function App() {
 
       <main className="page-width">
         <div className="intro">
-          <h1>your time in color</h1>
-          <p>Explore a year of calendar events as a continuous mosaic.</p>
+          <div>
+            <h1>your time in color</h1>
+            <p>Explore a year of calendar events as a continuous mosaic.</p>
+          </div>
+          <button type="button" className="download-button" disabled={!exportAvailable} onClick={() => setExportOpen(true)}>
+            Download
+          </button>
         </div>
 
         <div className="playground">
@@ -344,6 +355,16 @@ export function App() {
           </section>
         </div>
       </main>
+
+      {exportOpen && (
+        <ExportDialog
+          config={config}
+          events={events}
+          rectangles={rectangles}
+          available={exportAvailable}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </>
   )
 }

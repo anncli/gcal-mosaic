@@ -19,6 +19,19 @@ npm run build    # Type-check and generate dist/
 npm run preview  # Serve the production build locally
 ```
 
+## Download artwork
+
+Choose **Download** in the playground, pick a format, and review the preview. Gallery and Story start with the selected year and “A year of your time.” Open **Customize text** to edit either line or **Restore defaults** to bring them back. Story shows a small GCal Mosaic credit beneath the artwork. Raw, Gallery, and Notion show the logo and GCal Mosaic wordmark near the lower-right corner. Clear **Show brand credit** or **Show watermark** to hide it for the selected format. **Download PNG** saves the preview at the dimensions below.
+
+| Format | Size | Composition |
+| --- | --- | --- |
+| Raw mosaic | 2400 × 3200 | Full-bleed 3:4 mosaic |
+| Gallery artwork | 2400 × 3200 | 3:4 mosaic in a warm-white frame with left-aligned captions |
+| Instagram story | 1080 × 1920 | Centered 3:4 mosaic with extra top and bottom space and editable captions |
+| Notion cover | 2400 × 600 | Twelve months in one horizontal row |
+
+Exports use your current calendar and artwork settings. The browser renders each format at its final size and saves a PNG from that same preview. Custom captions appear in the image, and the filename contains the year and format. Caption edits and branding choices reset when you close the dialog.
+
 ## Connect Google Calendar
 
 Demo data works without Google configuration. To enable the **Google Calendar** source locally:
@@ -51,6 +64,6 @@ Demo data uses New York time. The Google source uses the primary calendar’s ti
 
 Tokens, calendar selections, and fetched events live in memory. The browser requests event identifiers, status, time bounds, and color references directly from Google. It does not request event titles, descriptions, locations, or attendees. Calendar data is never logged or sent to an application server or analytics service. Switching to Demo data keeps the Google session in memory until disconnect, expiry, or a page reload.
 
-The Google source is a snapshot for the session. Calendar details and colors depend on the user’s access and what Google returns. Calendars with only free/busy access cannot supply events for the mosaic. Image export remains future work.
+The Google source is a snapshot for the session. Calendar details and colors depend on the user’s access and what Google returns. Calendars with only free/busy access cannot supply events for the mosaic.
 
 See [DESIGN.md](DESIGN.md) for the rendering rules, current defaults, and open design questions.

@@ -2,7 +2,7 @@
 
 ## Product vision
 
-A calendar’s colors become the material for a piece of generative art, much like daily measurements become rows of color in a temperature blanket. The playground supports read-only Google Calendar access alongside synthetic data. People can select a year and calendars and customize the artwork. High-resolution export is a future milestone. Calendar processing happens locally in the browser without persistent storage of private calendar data.
+A calendar’s colors become the material for a piece of generative art, much like daily measurements become rows of color in a temperature blanket. The playground supports read-only Google Calendar access alongside synthetic data. People can select a year and calendars, customize the artwork, and download it as a high-resolution PNG. Calendar processing happens locally in the browser without persistent storage of private calendar data.
 
 ## Requirements for the playground
 
@@ -26,6 +26,9 @@ A calendar’s colors become the material for a piece of generative art, much li
 | `src/mosaic/geometry.ts` | Computes event rectangles in logical canvas coordinates. Uses a half-open interval `[start, end)` with Unix-millisecond timestamps and derives the visible windows from civil dates in the configured time zone. |
 | `src/mosaic/canvas.ts` | Paints the background and optional texture, then events, then optional month labels. Shared rectangle edges round to the same backing pixel to avoid raster gaps. |
 | `src/mosaic/texture.ts` | Generates the continuous background blocks in normalized canvas coordinates and paints them in shades of the selected background color. |
+| `src/brand.ts` | Shares the name and logo artwork between the website header and PNG exports. |
+| `src/mosaic/export.ts` | Defines PNG formats, artwork bounds, and caption placement. Composes exports with the shared canvas painter. |
+| `src/ExportDialog.tsx` | Shows the export canvas at a scaled display size, edits optional captions, and downloads the canvas as a PNG. |
 | `src/App.tsx` | Holds the playground settings, regenerates the preview, and sizes the backing canvas to the displayed dimensions and device pixel ratio. |
 
 Each clipped start or end can change the set of active events. Between those boundaries the day is divided into equal widths. Lanes are ordered by original event start, then end, calendar ID, and event ID. An event may shift lanes as others enter or leave. An event ending at the same instant another starts never overlaps it.
@@ -58,12 +61,24 @@ The preview uses a 3:4 portrait canvas with twelve equal monthly regions in thre
 
 **Month labels** are on by default. The canvas draws JAN through DEC just inside the upper-left of their regions, above the event layer. Neutral lettering with a narrow light outline helps it stay readable on both light and dark areas. Label placement uses the same region sizes as event geometry, and switching labels off removes the annotation layer.
 
+## Image exports
+
+The artwork configuration determines which events appear and how they are laid out. Export formats specify output pixel dimensions and where the artwork sits on that output. Raw, Gallery, and Story reuse the portrait event geometry and paint it directly into their artwork bounds. The Notion cover recalculates event rectangles for twelve columns and one row at 2400 × 600. All four formats are available in the Download dialog.
+
+Gallery places an 1800 × 2400 mosaic inside a 2400 × 3200 warm-white poster. The selected year appears below the artwork in Georgia, with “A year of your time.” in smaller italic Georgia. Both lines align with the artwork’s left edge. **Customize text** allows overrides, and **Restore defaults** uses the currently selected year. Artwork placement stays fixed when the captions change.
+
+Story centers an 828 × 1104 mosaic in a 1080 × 1920 composition with at least 250 pixels of vertical padding around the artwork and captions. It has the same default captions as Gallery, using Georgia for the centered title and the system sans-serif for the subtitle. The two formats keep their text edits separately. Each caption fits on one line, with long text reduced to fit the available width. Blank fields omit their lines.
+
+Story shows a GCal Mosaic credit beneath the artwork and any captions. It uses the same mark and name as the website header and stays at least 250 pixels from the bottom edge. Raw and Notion place the logo and wordmark on a subtle warm-white backing near the lower-right edge. Gallery places them in the lower-right margin. Branding starts enabled and can be hidden separately for each format in the export dialog.
+
+The dialog displays the same full-resolution canvas it uses to encode the PNG. The painter draws texture, events, month labels, captions, and branding directly at their export size. Caption edits and branding choices live in the open dialog. Downloads are generated in the browser from the canvas pixels. The app writes no event details into image metadata and uses only the export format and year in the filename. The image itself shows the chosen calendar patterns and any optional captions.
+
 ## Provisional rendering decisions
 
 - Within each month its actual day count divides the full width. February’s day strips are a little wider than January’s, and leap-day years give February a 29th strip. There are no placeholder dates.
 - The sample calendar uses `America/New_York` regardless of browser location. The UI opens to the current year there and shares the selected year with Google mode. The default base color is warm off-white (`#F3EFE6`).
 - A full clock-change day can span 23 or 25 hours. Both occurrences of a repeated hour are included when in view. For an ambiguous window boundary the earlier instant is used, and nonexistent clock times follow the time zone’s forward adjustment.
-- The canvas is sized for the live preview. Very thin or short rectangles can round to zero backing pixels. Event geometry retains fractional coordinates for future rendering at export sizes.
+- Very thin or short rectangles can round to zero backing pixels. Event geometry retains fractional coordinates until the preview or export is rasterized.
 
 ## Open design questions
 
@@ -71,4 +86,4 @@ The preview uses a 3:4 portrait canvas with twelve equal monthly regions in thre
 - Which visible-hour defaults and background work across calendars with sparse, dense, or primarily evening activity?
 - Should an optional all-day treatment appear as a separate strip, as a background layer, or elsewhere in the composition?
 - Should the viewer be able to override the primary calendar’s time zone? Should equal wall-clock times align on clock-change days?
-- Which export sizes, file formats, and optional presentation details best serve sharing and printing?
+- Which additional export sizes, file formats, and presentation options best serve sharing and printing?

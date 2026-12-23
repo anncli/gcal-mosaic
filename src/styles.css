@@ -50,14 +50,7 @@ input, select, button { font: inherit; color: inherit; }
   height: 1.6rem;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: #302c34;
-  padding: 3px;
 }
-
-.brand-mark i:nth-child(1) { background: linear-gradient(transparent 16%, #e2ab6e 16% 58%, transparent 58% 72%, #de8c7d 72% 94%, transparent 94%); }
-.brand-mark i:nth-child(2) { background: linear-gradient(transparent 6%, #a6a1dc 6% 34%, transparent 34% 49%, #88bda8 49% 83%, transparent 83%); }
-.brand-mark i:nth-child(3) { background: linear-gradient(transparent 27%, #de8c7d 27% 65%, transparent 65% 80%, #a6a1dc 80%); }
-.brand-mark i:nth-child(4) { background: linear-gradient(transparent 12%, #88bda8 12% 42%, transparent 42% 58%, #e2ab6e 58% 93%, transparent 93%); }
 
 .data-source {
   color: var(--muted);
@@ -65,7 +58,28 @@ input, select, button { font: inherit; color: inherit; }
   text-align: right;
 }
 
-.intro { padding-block: 2.3rem 1.8rem; }
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 2.3rem 1.8rem;
+}
+
+.download-button {
+  padding: 0.65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.download-button:hover:not(:disabled) { background: #443d48; }
+.download-button:disabled { opacity: 0.55; cursor: default; }
 
 h1 {
   margin: 0;
@@ -384,6 +398,111 @@ input[type='color'] {
 input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 input[type='color']::-webkit-color-swatch { border: 0; border-radius: 0.12rem; }
 input[type='color']::-moz-color-swatch { border: 0; border-radius: 0.12rem; }
+
+.export-dialog {
+  width: min(calc(100% - 2rem), 54rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.export-dialog::backdrop { background: #29262b70; }
+
+.export-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.export-header h2 {
+  margin: 0;
+  font: 400 1.75rem/1.12 Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.04em;
+}
+
+.export-secondary {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.33rem;
+  background: #fffdf8;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.export-body {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.export-options { font-size: 0.86rem; }
+.export-options label { display: block; }
+.export-options label + label { margin-top: 0.8rem; }
+.export-dimensions { color: var(--muted); }
+
+.export-dimensions {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.export-options input[type='text'] {
+  display: block;
+  width: 100%;
+  height: 2.3rem;
+  margin-top: 0.35rem;
+  padding: 0 0.65rem;
+  border: 1px solid #d6cfc5;
+  border-radius: 0.33rem;
+  background: #fffdf8;
+}
+
+.export-options .download-button { width: 100%; margin-top: 0.85rem; }
+
+.export-copy summary { cursor: pointer; font-weight: 650; }
+.export-copy summary + label, .export-copy .export-secondary { margin-top: 0.75rem; }
+
+.export-options .export-credit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  cursor: pointer;
+}
+
+.export-credit input {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0;
+  accent-color: #433b49;
+}
+
+.export-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--stage);
+}
+
+.export-preview canvas {
+  max-width: 100%;
+  max-height: min(64dvh, 36rem);
+}
+
+@media (max-width: 38rem) {
+  .export-dialog { padding: 1rem; }
+  .export-body { grid-template-columns: minmax(0, 1fr); }
+  .export-preview canvas { max-height: 55dvh; }
+}
 
 @media (max-width: 46rem) {
   .page-width { width: calc(100% - 2rem); }

@@ -1,3 +1,5 @@
+import type { RectangleBounds } from './types'
+
 const columns = 91
 const toneOffsets = [0, -3, 3, -6]
 
@@ -48,13 +50,13 @@ function createBlocks() {
 
 const textureBlocks = createBlocks()
 
-export function paintTexture(context: CanvasRenderingContext2D, baseColor: string) {
+export function paintTexture(context: CanvasRenderingContext2D, baseColor: string, bounds: RectangleBounds) {
   if (!/^#[\da-f]{6}$/i.test(baseColor)) return
   const channels = [1, 3, 5].map((start) => Number.parseInt(baseColor.slice(start, start + 2), 16))
   const palette = toneOffsets.map((offset) =>
     `rgb(${channels.map((channel) => Math.max(0, Math.min(255, channel + offset))).join(', ')})`,
   )
-  const { width, height } = context.canvas
+  const { x, y, width, height } = bounds
 
   for (const block of textureBlocks) {
     const left = Math.round(block.left * width)
@@ -62,6 +64,6 @@ export function paintTexture(context: CanvasRenderingContext2D, baseColor: strin
     const right = Math.round(block.right * width)
     const bottom = Math.round(block.bottom * height)
     context.fillStyle = palette[block.tone]
-    context.fillRect(left, top, right - left, bottom - top)
+    context.fillRect(x + left, y + top, right - left, bottom - top)
   }
 }

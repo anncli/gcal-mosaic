@@ -36,10 +36,13 @@ export interface MosaicConfig {
   showMonthLabels?: boolean
 }
 
-export interface RenderableRectangle {
+export interface RectangleBounds {
   x: number
   y: number
   width: number
   height: number
+}
+
+export interface RenderableRectangle extends RectangleBounds {
   color: string
 }
