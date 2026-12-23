@@ -5,10 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f8f5ef" />
     <meta name="description" content="Turn the colors of your Google Calendar into personal artwork." />
-    <title>GCal Mosaic</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <meta property="og:title" content="GCal Mosaic · Your time in color." />
+    <meta property="og:description" content="Turn the colors of your Google Calendar into personal artwork." />
+    <title>GCal Mosaic · Your time in color.</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main class="page-width landing">
+        <section class="landing-intro">
+          <h1>Your time in color.</h1>
+          <p class="landing-description">GCal Mosaic turns calendar colors into personal artwork. Enable JavaScript to try the demo or connect Google Calendar with read-only access.</p>
+        </section>
+      </main>
+    </noscript>
+    <footer class="site-footer">
+      <nav class="page-width footer-inner" aria-label="Site information">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="https://github.com/anncli/gcal-mosaic">GitHub</a>
+      </nav>
+    </footer>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -10,6 +10,12 @@ The first view centers Google Calendar connection and a secondary demo action ab
 
 The app prepares Google Identity Services when a client ID is configured. A click on the ready button starts the popup in the same user gesture. A successful grant opens the connected studio. Cancellation and authorization failures keep the current view and show a retry message. If the script fails to load, the connection action can retry setup. Demo mode remains available without configuration or authorization. The wordmark returns to the landing page, and returning to a connected studio reuses its in-memory session. Disconnect clears the session and requests revocation.
 
+## Public pages and release assets
+
+Vite emits the app at `index.html` and the independent policy at `privacy.html`, served at `/privacy` by the static host. The policy has no connection code, scripts, or Google embeds. The main document includes a static footer for the landing and studio views and a short project description for visitors with JavaScript disabled. Browser title changes distinguish those views. The favicon uses the mosaic brand mark, and the 1200 × 630 social image uses artwork rendered from the synthetic landing calendars. Build-time `PUBLIC_SITE_URL` attaches absolute social and canonical URLs once the operator confirms the domain.
+
+[DEPLOYMENT.md](DEPLOYMENT.md) covers hosting and the review steps that require the operator's Google Cloud and DNS access.
+
 ## Architecture
 
 | Location | Responsibility |

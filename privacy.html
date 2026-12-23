@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f5ef" />
+    <meta name="description" content="How GCal Mosaic reads Google Calendar data and turns it into artwork locally in your browser." />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/privacy.css" />
+    <meta property="og:title" content="Privacy Policy | GCal Mosaic" />
+    <meta property="og:description" content="How GCal Mosaic reads Google Calendar data and turns it into artwork locally in your browser." />
+    <title>Privacy Policy | GCal Mosaic</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="page-width header-inner">
+        <a class="wordmark privacy-home" href="/" aria-label="GCal Mosaic home">
+          <img src="/favicon.png" width="26" height="26" alt="" />
+          <span>GCal Mosaic</span>
+        </a>
+      </div>
+    </header>
+    <main class="privacy-page">
+      <h1>Privacy Policy</h1>
+      <p class="privacy-intro">GCal Mosaic uses read-only Google Calendar access to turn your calendar colors into artwork. Calendar processing, artwork generation, and PNG exports happen in your browser. The demo uses synthetic data and requires no Google authorization.</p>
+
+      <section aria-labelledby="permissions">
+        <h2 id="permissions">Google Calendar permissions</h2>
+        <p>When you connect your calendar, Google Identity Services opens Google’s authorization window. After you grant access, your browser uses a short-lived token to call the Google Calendar API directly.</p>
+        <dl>
+          <dt><code>calendar.calendarlist.readonly</code></dt>
+          <dd>Reads the accessible calendar list and standard color palettes. Calendar names, including any custom display names, and colors appear in the calendar picker. Calendar IDs tell the app which calendars to query. Visibility flags determine the initial selection, and the primary calendar’s time zone determines how the app places events.</dd>
+          <dt><code>calendar.events.readonly</code></dt>
+          <dd>Reads events that overlap your selected dates in the calendars you include. The request is limited to event IDs, status, start and end dates or times and their time zones, and color or color-label IDs. IDs distinguish events, status filters cancellations, and times and colors determine the mosaic’s shapes and palette. All-day entries may be read and are excluded from the timed artwork. The app does not request event titles, descriptions, locations, attendees, attachments, or meeting links.</dd>
+          <dt><code>calendar.calendars.readonly</code></dt>
+          <dd>Resolves custom event colors. The app requests only color-label IDs and background colors, and only for selected calendars that return labeled events. If you decline this permission or a label color is unavailable, the app uses the available event or calendar color instead.</dd>
+        </dl>
+      </section>
+
+      <section aria-labelledby="session">
+        <h2 id="session">Session data and access</h2>
+        <p>Access tokens, calendar selections, and retrieved data are kept in the page’s memory. The app does not save them to cookies, browser storage, or an application server. Switching to demo data or returning to the landing view within the app can keep the connection active. Reloading or closing the app page discards its local session.</p>
+        <p>When the token expires or Google rejects it as unauthorized, the app stops using it, clears the session, and cancels outstanding Calendar requests. You can reconnect through Google. <strong>Disconnect</strong> clears the local session and asks Google to revoke access. You can also remove GCal Mosaic under <a href="https://myaccount.google.com/connections">Google Account connections</a>, including if the app cannot confirm revocation.</p>
+      </section>
+
+      <section aria-labelledby="downloads">
+        <h2 id="downloads">Downloaded artwork</h2>
+        <p>Your browser renders the artwork and saves a PNG when you choose to download it. The app does not upload the image or attach a calendar-data record to it. The image itself may reveal patterns in the calendars, dates, and colors you chose, as well as any captions you added. Copies you save or share remain under your control after disconnecting.</p>
+      </section>
+
+      <section aria-labelledby="third-parties">
+        <h2 id="third-parties">Google services and website hosting</h2>
+        <p>When the app is configured for Google access, it loads Google Identity Services on the home page to prepare the connection button. Google receives the traffic needed to load that service, manage authorization, and answer Calendar API requests. Google handles those interactions under its <a href="https://policies.google.com/privacy">Privacy Policy</a>.</p>
+        <p>The application uses Google Calendar data only to provide the calendar picker and artwork features described here. It does not use the data for advertising, analytics, or model training, send it to a third-party storage service, or sell it. The application limits its use of data received from Google Workspace scopes to the practices described here and will handle it under <a href="https://developers.google.com/terms/api-services-user-data-policy">Google’s API Services User Data Policy</a>, including the <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy#limited-use-of-user-data">Limited Use requirements</a>.</p>
+        <p>The app has no application-side analytics or advertising. The static hosting provider may keep standard website request logs, such as IP address, requested path, browser information, and time. Logging and retention depend on the hosting provider. The app’s requests for Calendar data go from your browser to Google, separate from requests for the website’s static files.</p>
+      </section>
+
+      <section aria-labelledby="questions">
+        <h2 id="questions">Questions about this policy</h2>
+        <p>The <a href="https://github.com/anncli/gcal-mosaic">project repository</a> provides information about how the app works. Keep calendars, access tokens, and other private information out of public posts.</p>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <nav class="page-width footer-inner" aria-label="Site information">
+        <a href="/privacy" aria-current="page">Privacy Policy</a>
+        <a href="https://github.com/anncli/gcal-mosaic">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

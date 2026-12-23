@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useVisualViewport } from './useVisualViewport'
 import { brand, brandColumnGradients } from './brand'
@@ -80,6 +80,10 @@ export function App() {
   const [backgroundColor, setBackgroundColor] = useState(defaultMosaicSettings.backgroundColor)
   const [showMonthLabels, setShowMonthLabels] = useState<boolean>(defaultMosaicSettings.showMonthLabels)
   const [exportOpen, setExportOpen] = useState(false)
+
+  useEffect(() => {
+    document.title = view === 'studio' ? 'Mosaic studio | GCal Mosaic' : 'GCal Mosaic · Your time in color.'
+  }, [view])
 
   useVisualViewport(view === 'studio')
 

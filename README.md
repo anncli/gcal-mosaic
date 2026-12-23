@@ -1,5 +1,7 @@
 # GCal Mosaic
 
+[Deployment and OAuth verification](DEPLOYMENT.md) · [Privacy policy source](privacy.html)
+
 GCal Mosaic turns the colors of your calendar into personal artwork. Explore demo data or connect Google Calendar, arrange events by clock time or compress the gaps, and download a high-resolution PNG.
 
 ## Run locally
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the address Vite prints. The landing page shows artwork generated from sample calendars. Choose **Try the demo** to open the Mosaic studio with the current year in New York and all five sample calendars selected, or **Connect your calendar** to open the studio with your own calendars.
+Open the address Vite prints. The public privacy policy is available at `/privacy`. The landing page shows artwork generated from sample calendars. Choose **Try the demo** to open the Mosaic studio with the current year in New York and all five sample calendars selected, or **Connect your calendar** to open the studio with your own calendars.
 
 In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Collapse **Calendar** or **Artwork** when you need more space. Long lists show the first five calendars with a control to reveal the rest. On phones, the compact live preview and **Download** stay in reach while you scroll the settings. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
 
@@ -70,4 +72,4 @@ Tokens, calendar selections, and fetched events live in memory. The browser requ
 
 Google data is cached for the session. Reconnect to pick up changes made in Google Calendar. If every selected calendar fails to load, retry event retrieval to re-enable downloads. Calendars with only free/busy access cannot supply events for the mosaic.
 
-See [DESIGN.md](DESIGN.md) for architecture, rendering rules, and export layouts.
+See [DESIGN.md](DESIGN.md) for architecture, rendering rules, and export layouts, and [DEPLOYMENT.md](DEPLOYMENT.md) for static hosting, release configuration, and Google verification.

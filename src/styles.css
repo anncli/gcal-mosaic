@@ -743,3 +743,26 @@ body:has(.export-dialog[open]) { overflow: hidden; }
 @media (max-width: 30rem) {
   .landing-gallery { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr) minmax(0, 0.72fr); }
 }
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  padding-block: 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  color: var(--muted);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 1.5rem;
+}
+
+.footer-inner a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+  font-size: 0.8rem;
+  text-underline-offset: 0.23em;
+}

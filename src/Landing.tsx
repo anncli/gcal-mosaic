@@ -103,7 +103,7 @@ export function Landing({ connection, notice, onDemo }: { connection: ReactNode;
           <button type="button" className="text-button demo-button" onClick={onDemo}>Try the demo</button>
         </div>
         {notice && <p className="connection-notice" role="status">{notice}</p>}
-        <p className="privacy-note">Read-only access. Your calendar data stays in your browser.</p>
+        <p className="privacy-note">Read-only access. Calendar data is processed in your browser.</p>
       </section>
       <figure className="landing-gallery" aria-label="Example mosaics made with demo data">
         {examples.map(({ config, palette }, index) => (
