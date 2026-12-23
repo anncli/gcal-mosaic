@@ -1,5 +1,6 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Period } from './dates'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ExportFormatPicker } from './ExportFormatPicker'
 import { exportFormats, getExportArtworkConfig, getExportCopy, getExportFilename, getExportLayout, paintExport } from './mosaic/export'
 import type { ExportCopy, ExportFormat } from './mosaic/export'
 import { calculateMosaic } from './mosaic/geometry'
@@ -18,69 +19,111 @@ export function ExportDialog({ period, config, events, rectangles, available, on
   const dialogRef = useRef<HTMLDialogElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [format, setFormat] = useState<ExportFormat>('raw')
-  const [galleryEdits, setGalleryEdits] = useState<Partial<ExportCopy>>({})
-  const [storyEdits, setStoryEdits] = useState<Partial<ExportCopy>>({})
+  const [edits, setEdits] = useState<Partial<Record<ExportFormat, Partial<ExportCopy>>>>({})
   const [brandVisibility, setBrandVisibility] = useState<Partial<Record<ExportFormat, boolean>>>({})
-  const showBrandCredit = brandVisibility[format] ?? true
-  const [saving, setSaving] = useState(false)
-  const [renderError, setRenderError] = useState(false)
-  const [downloadError, setDownloadError] = useState(false)
-  const edits = format === 'gallery' ? galleryEdits : storyEdits
-  const setEdits = format === 'gallery' ? setGalleryEdits : setStoryEdits
-  const copy = useMemo(() => getExportCopy(period, format === 'notion' ? undefined : edits), [period, format, edits])
-  const hasCopy = Boolean(copy.title.trim() || copy.subtitle.trim())
-  const { range, monthColumns } = config
-  const layout = useMemo(() => getExportLayout(format, { range, monthColumns }, hasCopy, showBrandCredit),
-    [format, range, monthColumns, hasCopy, showBrandCredit])
+  const [png, setPng] = useState<Blob | null>(null)
+  const [error, setError] = useState<'render' | 'encode' | 'download' | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  const notionConfig = useMemo(() => getExportArtworkConfig(config, getExportLayout('notion', config)), [config])
+  const notionRectangles = useMemo(() => calculateMosaic(events, notionConfig), [events, notionConfig])
+  const getScene = useCallback((choice: ExportFormat) => {
+    const copy = getExportCopy(period, edits[choice])
+    const hasCopy = Boolean(copy.title.trim() || copy.subtitle.trim())
+    const layout = getExportLayout(choice, config, hasCopy, brandVisibility[choice] ?? true)
+    return { copy, layout }
+  }, [period, config, edits, brandVisibility])
+  const { layout, copy } = useMemo(() => getScene(format), [getScene, format])
   const previewTitle = layout.frame || layout.captionPlate ? copy.title.trim() : ''
-  const artworkConfig = useMemo(() => getExportArtworkConfig(config, layout), [config, layout])
-  const artworkRectangles = useMemo(() => (
-    artworkConfig === config ? rectangles : calculateMosaic(events, artworkConfig)
-  ), [artworkConfig, config, events, rectangles])
+
+  const paint = useCallback((canvas: HTMLCanvasElement, scene: ReturnType<typeof getScene>) => {
+    const context = canvas.getContext('2d', { alpha: false })
+    if (!context) throw new Error('Canvas is unavailable.')
+    const { layout: composition } = scene
+    context.setTransform(canvas.width / composition.width, 0, 0, canvas.height / composition.height, 0, 0)
+    const notion = composition.format === 'notion'
+    paintExport(context, composition, notion ? notionConfig : config, notion ? notionRectangles : rectangles, scene.copy)
+  }, [config, notionConfig, notionRectangles, rectangles])
+
+  const paintThumbnail = useCallback((choice: ExportFormat, canvas: HTMLCanvasElement) => {
+    try {
+      paint(canvas, getScene(choice))
+    } catch {
+      // The option name and description remain available if the thumbnail cannot render.
+    }
+  }, [getScene, paint])
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (dialog && !dialog.open) dialog.showModal()
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    dialog.querySelector<HTMLInputElement>('input[name="export-format"]:checked')?.focus({ preventScroll: true })
   }, [])
 
   useLayoutEffect(() => {
-    const context = canvasRef.current?.getContext('2d', { alpha: false })
-    if (!context) {
-      setRenderError(true)
+    setPng(null)
+    setError(null)
+    const canvas = canvasRef.current
+    try {
+      if (!canvas) throw new Error('Canvas is unavailable.')
+      paint(canvas, { layout, copy })
+    } catch {
+      setError('render')
       return
     }
-    paintExport(context, layout, artworkConfig, artworkRectangles, copy)
-    setRenderError(false)
-  }, [layout, artworkConfig, artworkRectangles, copy])
+    if (!available) return
+
+    let current = true
+    // Prepare the current canvas before the download click so saving runs in the user's gesture.
+    const timer = window.setTimeout(() => {
+      try {
+        canvas.toBlob((result) => {
+          if (!current) return
+          if (result) setPng(result)
+          else setError('encode')
+        }, 'image/png')
+      } catch {
+        if (current) setError('encode')
+      }
+    }, 100)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [layout, copy, paint, available, attempt])
 
   function closeDialog() {
     dialogRef.current?.close()
     onClose()
   }
 
-  async function download() {
-    const canvas = canvasRef.current
-    if (!canvas || !available || saving || renderError) return
-    setSaving(true)
-    setDownloadError(false)
+  function download() {
+    if (!png || !available) return
+    setError(null)
     try {
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-      if (!blob) throw new Error('The canvas did not produce a PNG.')
-
-      const url = URL.createObjectURL(blob)
+      const url = URL.createObjectURL(png)
       const link = document.createElement('a')
-      link.href = url
-      link.download = getExportFilename(period, format)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      try {
+        link.href = url
+        link.download = getExportFilename(period, format)
+        dialogRef.current?.appendChild(link)
+        link.click()
+      } finally {
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 5_000)
+      }
     } catch {
-      setDownloadError(true)
-    } finally {
-      setSaving(false)
+      setError('download')
     }
   }
+
+  const retry = error === 'render' || error === 'encode'
+  const preparing = available && !png && !error
+  const notice = !available ? 'Calendar data is unavailable for download.'
+    : error === 'render' ? 'The export preview could not render.'
+    : error === 'encode' ? 'The PNG could not be prepared.'
+    : error === 'download' ? 'The PNG could not be downloaded. Try again.'
+    : ''
 
   return (
     <dialog
@@ -98,55 +141,57 @@ export function ExportDialog({ period, config, events, rectangles, available, on
       </div>
       <div className="export-body">
         <div className="export-options">
-          <div>
-            <label htmlFor="export-format">Format</label>
-            <div className="select-wrap">
-              <select id="export-format" value={format} onChange={(event) => {
-                setFormat(event.currentTarget.value as ExportFormat)
-                setDownloadError(false)
-              }}>
-                {Object.entries(exportFormats).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </div>
-          </div>
-          <p className="export-dimensions">{layout.width} × {layout.height} PNG</p>
+          <ExportFormatPicker selected={format} onSelect={setFormat} paint={paintThumbnail} />
 
           {layout.frame && (
             <details key={format} className="export-copy">
               <summary>Customize text</summary>
               <label>
                 Title
-                <input type="text" value={copy.title} onChange={(event) => setEdits({ ...edits, title: event.currentTarget.value })} />
+                <input type="text" value={copy.title} onChange={(event) => setEdits({
+                  ...edits, [format]: { ...edits[format], title: event.currentTarget.value },
+                })} />
               </label>
               <label>
                 Subtitle
-                <input type="text" value={copy.subtitle} onChange={(event) => setEdits({ ...edits, subtitle: event.currentTarget.value })} />
+                <input type="text" value={copy.subtitle} onChange={(event) => setEdits({
+                  ...edits, [format]: { ...edits[format], subtitle: event.currentTarget.value },
+                })} />
               </label>
-              <button type="button" className="export-secondary" onClick={() => setEdits({})}>Restore defaults</button>
+              <button type="button" className="export-secondary" onClick={() => setEdits({ ...edits, [format]: {} })}>Restore defaults</button>
             </details>
           )}
 
           <label className="export-credit">
-            <input type="checkbox" checked={showBrandCredit} onChange={(event) => setBrandVisibility({ ...brandVisibility, [format]: event.currentTarget.checked })} />
-            {format === 'story' ? 'Show brand credit' : 'Show watermark'}
+            <input type="checkbox" checked={brandVisibility[format] ?? true} onChange={(event) => setBrandVisibility({
+              ...brandVisibility, [format]: event.currentTarget.checked,
+            })} />
+            Show brand credit
           </label>
-
-          <button type="button" className="download-button" onClick={download} disabled={!available || saving || renderError}>
-            {saving ? 'Preparing PNG…' : 'Download PNG'}
-          </button>
-          {!available && <p role="status">Calendar data is unavailable for download.</p>}
-          {renderError && <p role="alert">This browser could not render the export preview.</p>}
-          {downloadError && <p role="alert">The PNG could not be created. Try downloading again.</p>}
         </div>
         <div className="export-preview">
-          <canvas
-            ref={canvasRef}
-            width={layout.width}
-            height={layout.height}
-            role="img"
-            aria-label={`${exportFormats[format].label} preview${previewTitle ? `, ${previewTitle}` : ''}`}
-          />
+          <div className="export-stage">
+            <canvas
+              ref={canvasRef}
+              width={layout.width}
+              height={layout.height}
+              role="img"
+              aria-label={`${exportFormats[format].label} preview${previewTitle ? `, ${previewTitle}` : ''}`}
+            />
+          </div>
         </div>
+      </div>
+      <div className="export-footer">
+        {notice && <p role={error ? 'alert' : 'status'} className="export-notice">{notice}</p>}
+        <p className="export-dimensions">{layout.width} × {layout.height} PNG</p>
+        <button
+          type="button"
+          className="download-button"
+          onClick={retry ? () => setAttempt(attempt + 1) : download}
+          disabled={!available || (!retry && !png)}
+        >
+          {retry ? 'Retry PNG' : preparing ? 'Preparing PNG…' : 'Download PNG'}
+        </button>
       </div>
     </dialog>
   )

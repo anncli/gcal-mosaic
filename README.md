@@ -13,7 +13,7 @@ npm run dev
 
 Open the address Vite prints. The landing page shows artwork generated from sample calendars. Choose **Try the demo** to open the Mosaic studio with the current year in New York and all five sample calendars selected, or **Connect your calendar** to open the studio with your own calendars.
 
-In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
+In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Collapse **Calendar** or **Artwork** when you need more space. Long lists show the first five calendars with a control to reveal the rest. On phones, the compact live preview and **Download** stay in reach while you scroll the settings. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
 
 ```sh
 npm test         # Run the Vitest suite once
@@ -29,7 +29,7 @@ Start and end dates are inclusive. A range can cover up to 12 distinct calendar 
 
 ## Download artwork
 
-Choose **Download** in the studio to preview an export. Gallery and Story use the selected period in their default captions, such as “Fall 2026” and “A semester of your time.” Use **Customize text** to edit those captions or **Restore defaults** to reset them. Notion includes the same caption on a compact, right-aligned panel. Hide the credit using **Show brand credit** or **Show watermark** for the selected format.
+Choose **Download** in the studio and select a format from thumbnails of your current artwork. Gallery and Story use the selected period in their default captions, such as “Fall 2026” and “A semester of your time.” Open **Customize text** to edit those captions or **Restore defaults** to reset them. Notion includes the same caption on a compact, right-aligned panel. Clear **Show brand credit** to hide it for the selected format.
 
 | Format | Size | Composition |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Choose **Download** in the studio to preview an export. Gallery and Story use th
 | Instagram story | 1080 × 1920 | 3:4 mosaic placed above center, with editable captions |
 | Notion cover | 2400 × 600 | All selected days in one full-width row with a lower-right caption |
 
-Choose **Download PNG** to save the same full-resolution image shown in the preview. The filename includes the period and format. Caption edits and branding choices reset when you close the dialog.
+Choose **Download PNG** to save the same full-resolution image shown in the preview. The download action remains visible while you scroll the format and caption controls. The filename includes the period and format. Caption edits and branding choices reset when you close the dialog.
 
 ## Connect Google Calendar
 

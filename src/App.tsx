@@ -1,5 +1,7 @@
 import { DateTime } from 'luxon'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useVisualViewport } from './useVisualViewport'
 import { brand, brandColumnGradients } from './brand'
 import googleLogo from './assets/google-g.png'
 import { formatDateRange, periodTitle } from './dates'
@@ -22,6 +24,7 @@ const backgroundStyles = [
   { value: 'solid', label: 'Solid' },
   { value: 'textured', label: 'Textured' },
 ] as const
+const initialCalendarCount = 5
 const hours = Array.from({ length: 25 }, (_, hour) => hour)
 const emptyEvents: readonly CalendarEvent[] = []
 
@@ -29,12 +32,13 @@ function formatHour(hour: number) {
   return `${String(hour).padStart(2, '0')}:00`
 }
 
-function MosaicPreview({ config, rectangles, status, source, zoneLabel }: {
+function MosaicPreview({ config, rectangles, status, source, zoneLabel, action }: {
   config: MosaicConfig
   rectangles: readonly RenderableRectangle[]
   status: string
   source: string
   zoneLabel: string
+  action: ReactNode
 }) {
   const calendarCount = config.calendarIds.length
   const description = `${status}. ${source}. ${formatDateRange(config.range)}. Visible hours ${formatHour(config.visibleStartHour)} to ${formatHour(config.visibleEndHour)}, ${zoneLabel}. ${calendarCount} calendars selected.`
@@ -45,8 +49,11 @@ function MosaicPreview({ config, rectangles, status, source, zoneLabel }: {
         <MosaicCanvas config={config} rectangles={rectangles} description={description} />
       </div>
       <figcaption>
-        <span aria-live="polite">{status}</span>
-        <span>{zoneLabel}</span>
+        <div className="preview-meta">
+          <span aria-live="polite">{status}</span>
+          <span>{zoneLabel}</span>
+        </div>
+        {action}
       </figcaption>
     </figure>
   )
@@ -64,6 +71,7 @@ export function App() {
   const range = period?.range ?? null
   const layout = useMemo(() => period ? portraitLayout(period) : null, [period])
   const [source, setSource] = useState<'demo' | 'google'>('demo')
+  const [showAllCalendars, setShowAllCalendars] = useState(false)
   const [demoCalendarIds, setDemoCalendarIds] = useState(() => mockCalendars.map(({ id }) => id))
   const [visibleStartHour, setVisibleStartHour] = useState(defaultMosaicSettings.visibleStartHour)
   const [visibleEndHour, setVisibleEndHour] = useState(defaultMosaicSettings.visibleEndHour)
@@ -72,6 +80,8 @@ export function App() {
   const [backgroundColor, setBackgroundColor] = useState(defaultMosaicSettings.backgroundColor)
   const [showMonthLabels, setShowMonthLabels] = useState<boolean>(defaultMosaicSettings.showMonthLabels)
   const [exportOpen, setExportOpen] = useState(false)
+
+  useVisualViewport(view === 'studio')
 
   const usingGoogle = source === 'google'
   const google = useGoogleCalendar(view === 'studio' && usingGoogle, range)
@@ -83,6 +93,7 @@ export function App() {
     mainRef.current?.focus({ preventScroll: true })
   }, [view])
   const calendars = usingGoogle ? google.calendars : mockCalendars
+  const visibleCalendars = showAllCalendars ? calendars : calendars.slice(0, initialCalendarCount)
   const calendarIds = usingGoogle ? google.calendarIds : demoCalendarIds
   const setCalendarIds = usingGoogle ? google.setCalendarIds : setDemoCalendarIds
   const timeZone = usingGoogle ? google.timeZone : mockTimeZone
@@ -199,7 +210,7 @@ export function App() {
               <p className="data-source">{usingGoogle ? sourceLabel : 'Demo data'}</p>
               <h1 id="studio-heading">Mosaic studio</h1>
             </div>
-            <button type="button" className="download-button" disabled={!exportAvailable} onClick={() => setExportOpen(true)}>
+            <button type="button" className="download-button studio-download-desktop" disabled={!exportAvailable} onClick={() => setExportOpen(true)}>
               Download
             </button>
           </div>
@@ -212,130 +223,144 @@ export function App() {
                 status={previewStatus}
                 source={sourceLabel}
                 zoneLabel={usingGoogle ? timeZone : 'New York time'}
+                action={(
+                  <button type="button" className="download-button studio-download-mobile" disabled={!exportAvailable} onClick={() => setExportOpen(true)}>
+                    Download
+                  </button>
+                )}
               />
             ) : (
               <div className="preview preview-placeholder" role="status">Choose a valid time period to preview the mosaic.</div>
             )}
 
             <section className="settings" aria-label="Mosaic settings">
-              <fieldset className="settings-group calendar-group">
-                <legend>Calendar</legend>
-                <div className="calendar-connection">
-                  <div className="source-actions">
-                    {usingGoogle && google.connected
-                      ? <button type="button" onClick={google.disconnect}>Disconnect</button>
-                      : connectionButton()}
-                    {usingGoogle && <button type="button" onClick={openDemo}>Use demo data</button>}
-                    {!usingGoogle && google.connected && <button type="button" onClick={google.disconnect}>Disconnect</button>}
+              <details className="settings-group calendar-group" open>
+                <summary>Calendar</summary>
+                <div className="settings-content">
+                  <div className="calendar-connection">
+                    <div className="source-actions">
+                      {usingGoogle && google.connected
+                        ? <button type="button" onClick={google.disconnect}>Disconnect</button>
+                        : connectionButton()}
+                      {usingGoogle && <button type="button" onClick={openDemo}>Use demo data</button>}
+                      {!usingGoogle && google.connected && <button type="button" onClick={google.disconnect}>Disconnect</button>}
+                    </div>
+                    {connectionNotice && <p className="setting-description" role="status">{connectionNotice}</p>}
+                    {usingGoogle && (
+                      <>
+                        {google.catalogError && (
+                          <>
+                            <p className="setting-description" role="status">Could not load the calendar list or color palette.</p>
+                            <button type="button" onClick={google.retryCatalog}>Retry calendar list</button>
+                          </>
+                        )}
+                        {google.canReadLabels === false && (
+                          <p className="setting-description">Calendar properties permission is needed for custom label colors.</p>
+                        )}
+                        {google.canReadLabels && google.missingLabels && (
+                          <p className="setting-description" role="status">Some custom label colors were unavailable. Those events use their available event or calendar colors.</p>
+                        )}
+                        {google.failedCount > 0 && (
+                          <>
+                            <p className="setting-description" role="status">Could not load events for {google.failedCount} of {calendarIds.length} selected calendars.</p>
+                            <button type="button" onClick={google.retryEvents}>Retry events</button>
+                          </>
+                        )}
+                        </>
+                      )}
                   </div>
-                  {connectionNotice && <p className="setting-description" role="status">{connectionNotice}</p>}
-                  {usingGoogle && (
-                    <>
-                      {google.catalogError && (
-                        <>
-                          <p className="setting-description" role="status">Could not load the calendar list or color palette.</p>
-                          <button type="button" onClick={google.retryCatalog}>Retry calendar list</button>
-                        </>
+                  <PeriodPicker selection={selection} onChange={setSelection} />
+                  {calendars.length > 0 && (
+                    <div className="calendar-actions">
+                      <button type="button" disabled={calendarIds.length === calendars.length} onClick={() => setCalendarIds(calendars.map(({ id }) => id))}>Select all</button>
+                      <button type="button" disabled={calendarIds.length === 0} onClick={() => setCalendarIds([])}>Deselect all</button>
+                      {calendars.length > initialCalendarCount && (
+                        <button type="button" aria-expanded={showAllCalendars} aria-controls="calendar-list" onClick={() => setShowAllCalendars(!showAllCalendars)}>
+                          {showAllCalendars ? 'Show fewer' : `Show all ${calendars.length}`}
+                        </button>
                       )}
-                      {google.canReadLabels === false && (
-                        <p className="setting-description">Calendar properties permission is needed for custom label colors.</p>
-                      )}
-                      {google.canReadLabels && google.missingLabels && (
-                        <p className="setting-description" role="status">Some custom label colors were unavailable. Those events use their available event or calendar colors.</p>
-                      )}
-                      {google.failedCount > 0 && (
-                        <>
-                          <p className="setting-description" role="status">Could not load events for {google.failedCount} of {calendarIds.length} selected calendars.</p>
-                          <button type="button" onClick={google.retryEvents}>Retry events</button>
-                        </>
-                      )}
-                      </>
-                    )}
+                    </div>
+                  )}
+                  {calendars.length > 0 && (
+                    <div className="calendar-list" id="calendar-list">
+                      {visibleCalendars.map((calendar) => (
+                        <label key={calendar.id} className="calendar-option">
+                          <input
+                            type="checkbox"
+                            checked={calendarIds.includes(calendar.id)}
+                            onChange={(event) => {
+                              const checked = event.currentTarget.checked
+                              setCalendarIds((ids) => checked ? [...ids, calendar.id] : ids.filter((id) => id !== calendar.id))
+                            }}
+                          />
+                          <span className="calendar-swatch" style={{ backgroundColor: calendar.color }} aria-hidden="true" />
+                          <span>{calendar.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <PeriodPicker selection={selection} onChange={setSelection} />
-                {calendars.length > 0 && (
-                  <div className="calendar-actions">
-                    <button type="button" disabled={calendarIds.length === calendars.length} onClick={() => setCalendarIds(calendars.map(({ id }) => id))}>Select all</button>
-                    <button type="button" disabled={calendarIds.length === 0} onClick={() => setCalendarIds([])}>Deselect all</button>
-                  </div>
-                )}
-                {calendars.length > 0 && (
-                  <div className="calendar-list">
-                    {calendars.map((calendar) => (
-                      <label key={calendar.id} className="calendar-option">
-                        <input
-                          type="checkbox"
-                          checked={calendarIds.includes(calendar.id)}
-                          onChange={(event) => {
-                            const checked = event.currentTarget.checked
-                            setCalendarIds((ids) => checked ? [...ids, calendar.id] : ids.filter((id) => id !== calendar.id))
-                          }}
-                        />
-                        <span className="calendar-swatch" style={{ backgroundColor: calendar.color }} aria-hidden="true" />
-                        <span>{calendar.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
+              </details>
 
-              <fieldset className="settings-group">
-                <legend>Artwork</legend>
-                <div role="radiogroup" aria-labelledby="time-mode-label" aria-describedby="time-mode-description">
-                  <span id="time-mode-label">Time rendering</span>
-                  <div className="segmented-control">
-                    {timeModes.map(({ value, label }) => (
-                      <label key={value}>
-                        <input
-                          type="radio"
-                          name="time-mode"
-                          value={value}
-                          checked={timeMode === value}
-                          onChange={() => setTimeMode(value)}
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
+              <details className="settings-group" open>
+                <summary>Artwork</summary>
+                <div className="settings-content">
+                  <div role="radiogroup" aria-labelledby="time-mode-label" aria-describedby="time-mode-description">
+                    <span id="time-mode-label">Time rendering</span>
+                    <div className="segmented-control">
+                      {timeModes.map(({ value, label }) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="time-mode"
+                            value={value}
+                            checked={timeMode === value}
+                            onChange={() => setTimeMode(value)}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p id="time-mode-description" className="setting-description">
+                      {timeMode === 'clock'
+                        ? 'Event positions and heights follow actual start times and durations.'
+                        : 'Shortens gaps. Each day has its own scale for event positions and heights.'}
+                    </p>
                   </div>
-                  <p id="time-mode-description" className="setting-description">
-                    {timeMode === 'clock'
-                      ? 'Event positions and heights follow actual start times and durations.'
-                      : 'Shortens gaps. Each day has its own scale for event positions and heights.'}
-                  </p>
-                </div>
-                <div className="background-style" role="radiogroup" aria-labelledby="background-style-label">
-                  <span id="background-style-label">Background style</span>
-                  <div className="segmented-control">
-                    {backgroundStyles.map(({ value, label }) => (
-                      <label key={value}>
-                        <input
-                          type="radio"
-                          name="background-style"
-                          value={value}
-                          checked={backgroundStyle === value}
-                          onChange={() => setBackgroundStyle(value)}
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
+                  <div className="background-style" role="radiogroup" aria-labelledby="background-style-label">
+                    <span id="background-style-label">Background style</span>
+                    <div className="segmented-control">
+                      {backgroundStyles.map(({ value, label }) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="background-style"
+                            value={value}
+                            checked={backgroundStyle === value}
+                            onChange={() => setBackgroundStyle(value)}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
+                  <label className="background-option">
+                    Background color
+                    <span className="color-value">
+                      <input
+                        type="color"
+                        value={backgroundColor}
+                        onChange={(event) => setBackgroundColor(event.currentTarget.value)}
+                      />
+                      <span aria-hidden="true">{backgroundColor.toUpperCase()}</span>
+                    </span>
+                  </label>
+                  <label className="month-label-option">
+                    Month labels
+                    <input type="checkbox" checked={showMonthLabels} onChange={(event) => setShowMonthLabels(event.currentTarget.checked)} />
+                  </label>
                 </div>
-                <label className="background-option">
-                  Background color
-                  <span className="color-value">
-                    <input
-                      type="color"
-                      value={backgroundColor}
-                      onChange={(event) => setBackgroundColor(event.currentTarget.value)}
-                    />
-                    <span aria-hidden="true">{backgroundColor.toUpperCase()}</span>
-                  </span>
-                </label>
-                <label className="month-label-option">
-                  Month labels
-                  <input type="checkbox" checked={showMonthLabels} onChange={(event) => setShowMonthLabels(event.currentTarget.checked)} />
-                </label>
-              </fieldset>
+              </details>
 
               <details className="advanced-settings">
                 <summary>

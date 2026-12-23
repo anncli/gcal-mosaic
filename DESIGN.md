@@ -6,7 +6,7 @@ A calendar’s colors become the material for a piece of generative art, much li
 
 ## Landing and studio
 
-The first view centers Google Calendar connection and a secondary demo action above three mosaic examples. The examples use fixed synthetic years, varied demo palettes, and the same geometry and canvas component as the studio. The artwork and download action come before the settings on narrow screens. The calendar list scrolls inside the settings when it is long.
+The first view centers Google Calendar connection and a secondary demo action above three mosaic examples. The examples use fixed synthetic years, varied demo palettes, and the same geometry and canvas component as the studio. Desktop keeps the artwork beside the controls. Phones get a compact pinned artwork preview with Download in its footer, while settings scroll with the page. Calendar and Artwork can collapse independently. Long calendar lists initially show five calendars and can expand inline. The pinned preview yields while the on-screen keyboard reduces the visual viewport.
 
 The app prepares Google Identity Services when a client ID is configured. A click on the ready button starts the popup in the same user gesture. A successful grant opens the connected studio. Cancellation and authorization failures keep the current view and show a retry message. If the script fails to load, the connection action can retry setup. Demo mode remains available without configuration or authorization. The wordmark returns to the landing page, and returning to a connected studio reuses its in-memory session. Disconnect clears the session and requests revocation.
 
@@ -26,7 +26,9 @@ The app prepares Google Identity Services when a client ID is configured. A clic
 | `src/mosaic/texture.ts` | Generates the continuous background blocks in normalized canvas coordinates and paints them in shades of the selected background color. |
 | `src/brand.ts` | Shares the name and logo artwork between the website header and PNG exports. |
 | `src/mosaic/export.ts` | Defines PNG formats, artwork bounds, and caption placement. Composes exports with the shared canvas painter. |
-| `src/ExportDialog.tsx` | Shows the export canvas at a scaled display size, edits optional captions, and downloads the canvas as a PNG. |
+| `src/ExportDialog.tsx` | Displays the full-resolution canvas, manages caption and branding controls, and prepares the PNG for a direct download click. |
+| `src/ExportFormatPicker.tsx` | Shows a native radio group with small artwork previews rendered through the same export pipeline. |
+| `src/useVisualViewport.ts` | Tracks the reduced visual viewport when a phone keyboard is open. |
 | `src/PeriodPicker.tsx` | Edits the selected preset or dates and withholds invalid selections from the studio. |
 | `src/App.tsx` | Owns the landing and studio views, connection actions, artwork settings, and live preview. |
 | `src/Landing.tsx` | Presents the connection action and a gallery of deterministic demo mosaics. |
@@ -78,6 +80,6 @@ Story places an 828 × 1104 mosaic above the vertical center of a 1080 × 1920 c
 
 Notion places the default period title and subtitle right-aligned on a warm-white panel in the lower-right corner. The logo and wordmark share that panel when branding is shown. Hiding branding shortens the panel while keeping the caption in place.
 
-Story shows a GCal Mosaic credit beneath the artwork and any captions. It uses the same mark and name as the website header and stays at least 250 pixels from the bottom edge. Raw places the logo and wordmark on a subtle warm-white backing near the lower-right edge. Gallery places them in the lower-right margin. Branding starts enabled and can be hidden separately for each format in the export dialog.
+Story shows a GCal Mosaic credit beneath the artwork and any captions. It uses the same mark and name as the website header and stays at least 250 pixels from the bottom edge. Raw places the logo and wordmark on a subtle warm-white backing near the lower-right edge. Gallery places them in the lower-right margin. Branding starts enabled. **Show brand credit** controls its visibility separately for each format.
 
-The dialog displays the same full-resolution canvas it uses to encode the PNG. The painter draws texture, events, month labels, captions, and branding directly at their export size. Caption edits and branding choices live in the open dialog. Downloads are generated in the browser from the canvas pixels. The app writes no event details into image metadata and uses the export format and period in the filename.
+The dialog offers four keyboard-operable format choices with small thumbnails of the current composition. The full-resolution preview sits alongside the controls on desktop and stays above the scrolling controls on phones. The dialog footer keeps Download in reach. The dialog displays the same full-resolution canvas it uses to encode the PNG. The painter draws texture, events, month labels, captions, and branding directly at their export size. Caption edits and branding choices live in the open dialog. The browser prepares the PNG from the preview canvas and discards stale encoding results when the selection changes. Preparing the blob first lets the actual save run within the Download click or tap. The app writes no event details into image metadata and uses the export format and period in the filename.
