@@ -61,12 +61,15 @@ describe('export layouts', () => {
     expect(getExportCopy(2027, {})).toEqual({ title: '2027', subtitle: 'A year of your time.' })
   })
 
-  it('keeps the story artwork centered and its optional captions inside the vertical margins', () => {
+  it('raises the Story artwork and keeps its captions within the safe area', () => {
     const { width, height, artwork, frame } = getExportLayout('story', true)
     expect(artwork).toEqual(getExportLayout('story').artwork)
     expect(artwork.width / artwork.height).toBe(3 / 4)
     expect(artwork.x * 2 + artwork.width).toBe(width)
-    expect(artwork.y * 2 + artwork.height).toBe(height)
+    expect(artwork.y).toBe(344)
+    expect(artwork.y * 2 + artwork.height).toBeLessThan(height)
+    expect(frame!.titleY - (artwork.y + artwork.height)).toBe(62)
+    expect(frame!.subtitleY - frame!.titleY).toBe(44)
     expect(artwork.y).toBeGreaterThanOrEqual(250)
     expect(frame!.titleY - frame!.titleSize / 2).toBeGreaterThan(artwork.y + artwork.height)
     expect(frame!.subtitleY + frame!.subtitleSize / 2).toBeLessThanOrEqual(height - 250)
@@ -79,7 +82,7 @@ describe('export layouts', () => {
     expect(credited.frame!.creditY).toBeGreaterThan(credited.frame!.subtitleY)
     expect(getExportLayout('story').frame!.creditY).toBe(credited.frame!.creditY)
     expect(getExportLayout('story', false).frame!.creditY).toBeLessThan(credited.frame!.creditY!)
-    expect(hidden.frame).toMatchObject({ subtitleY: 1630, creditY: undefined })
+    expect(hidden.frame).toMatchObject({ subtitleY: 1566, creditY: undefined })
     for (const format of ['raw', 'gallery', 'notion'] as const) {
       const layout = getExportLayout(format)
       expect(layout.frame?.creditY).toBeUndefined()
@@ -149,6 +152,76 @@ describe('export artwork', () => {
       paintExport(context as unknown as CanvasRenderingContext2D, getExportLayout(format), config, [])
       expect(captions.at(-1)?.text).toBe('GCal Mosaic')
     }
+  })
+
+  it.each([true, false])('right-aligns Notion text on one panel with watermark enabled = %s', (showWatermark) => {
+    const layout = getExportLayout('notion', true, showWatermark)
+    const fills: { color: string; bounds: number[] }[] = []
+    const captions: { text: string; x: number; y: number; align: string }[] = []
+    const context = {
+      canvas: { width: layout.width, height: layout.height },
+      fillStyle: '',
+      textAlign: '',
+      save() {},
+      restore() {},
+      fillRect(...bounds: number[]) { fills.push({ color: this.fillStyle, bounds }) },
+      measureText() { return { width: 120, actualBoundingBoxRight: 2 } },
+      fillText(text: string, x: number, y: number) { captions.push({ text, x, y, align: this.textAlign }) },
+    }
+    paintExport(context as unknown as CanvasRenderingContext2D, layout, {
+      ...getExportArtworkConfig(config, layout), year: 2027, backgroundStyle: 'solid',
+    }, [])
+
+    expect(fills.slice(0, 2)).toEqual([
+      { color: config.backgroundColor, bounds: [0, 0, 2400, 600] },
+      { color: '#FBF8F1', bounds: [2130, 446, 250, showWatermark ? 134 : 104] },
+    ])
+    expect(captions.slice(0, 2)).toEqual([
+      { text: '2027', x: 2362, y: 504, align: 'right' },
+      { text: 'A year of your time.', x: 2362, y: 533, align: 'right' },
+    ])
+    expect(fills.filter(({ color }) => color === '#FBF8F1')).toHaveLength(1)
+    if (showWatermark) {
+      expect(fills[2]).toEqual({ color: brand.markColor, bounds: [2226, 549, 14, 14] })
+      expect(captions[2]).toEqual({ text: brand.name, x: 2244, y: 556, align: 'left' })
+    } else {
+      expect(fills).toHaveLength(2)
+      expect(captions).toHaveLength(2)
+    }
+  })
+
+  it.each([
+    ['#F3EFE6', '#29262B', '#645E64'],
+    ['#252234', '#FCFAF5', '#D6D0C7'],
+    ['#777777', '#000000', '#000000'],
+    ['#757575', '#FFFFFF', '#FFFFFF'],
+  ])('paints the Story frame in %s and adapts all text colors', (backgroundColor, titleInk, secondaryInk) => {
+    const layout = getExportLayout('story')
+    const fills: { color: string; bounds: number[] }[] = []
+    const textColors: string[] = []
+    const context = {
+      canvas: { width: layout.width, height: layout.height },
+      fillStyle: '',
+      save() {},
+      restore() {},
+      fillRect(...bounds: number[]) { fills.push({ color: this.fillStyle, bounds }) },
+      measureText() { return { width: 120 } },
+      fillText() { textColors.push(this.fillStyle) },
+    }
+
+    paintExport(context as unknown as CanvasRenderingContext2D, layout, { ...config, backgroundColor }, [])
+
+    expect(fills[0]).toEqual({ color: backgroundColor, bounds: [0, 0, 1080, 1920] })
+    expect(fills[1]).toEqual({ color: backgroundColor, bounds: [126, 344, 828, 1104] })
+    const tiles = fills.filter(({ color }) => color.startsWith('rgb('))
+    expect(tiles.length).toBeGreaterThan(0)
+    for (const { bounds: [x, y, width, height] } of tiles) {
+      expect(x).toBeGreaterThanOrEqual(126)
+      expect(y).toBeGreaterThanOrEqual(344)
+      expect(x + width).toBeLessThanOrEqual(954)
+      expect(y + height).toBeLessThanOrEqual(1448)
+    }
+    expect(textColors).toEqual([titleInk, secondaryInk, secondaryInk])
   })
 
   it('paints the shared logo and wordmark below the Story mosaic and captions inside the safe area', () => {

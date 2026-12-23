@@ -28,7 +28,7 @@ export function ExportDialog({ config, events, rectangles, available, onClose }:
   const copy = getExportCopy(config.year, edits)
   const hasCopy = Boolean(copy.title.trim() || copy.subtitle.trim())
   const layout = useMemo(() => getExportLayout(format, hasCopy, showBrandCredit), [format, hasCopy, showBrandCredit])
-  const previewTitle = layout.frame ? copy.title.trim() : ''
+  const previewTitle = layout.frame ? copy.title.trim() : layout.captionPlate ? String(config.year) : ''
   const artworkConfig = useMemo(() => getExportArtworkConfig(config, layout), [config, layout])
   const artworkRectangles = useMemo(() => (
     artworkConfig === config ? rectangles : calculateMosaic(events, artworkConfig)

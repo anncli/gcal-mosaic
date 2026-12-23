@@ -55,14 +55,14 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
   }, [])
 
   useEffect(() => {
-    if (!clientId || !enabled || identity) return
+    if (!clientId || identity) return
     let current = true
     void loadGoogleIdentity().then(
       (loaded) => { if (current) setIdentity(loaded) },
       () => { if (current) setIdentityError(true) },
     )
     return () => { current = false }
-  }, [enabled, identity, identityAttempt])
+  }, [identity, identityAttempt])
 
   useEffect(() => {
     if (!session) return
@@ -119,7 +119,7 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
   }, [enabled, session, calendars, calendarIds, year, timeZone, eventAttempt])
 
   async function connect() {
-    if (!clientId || !identity || sessionRef.current || authorizing || disconnecting) return
+    if (!clientId || !identity || sessionRef.current || authorizing || disconnecting) return false
     setAuthorizing(true)
     setAuthNotice('')
     try {
@@ -132,8 +132,10 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
       }
       sessionRef.current = active
       setSession(active)
+      return true
     } catch (error) {
       setAuthNotice(error instanceof Error ? error.message : 'Could not connect to Google Calendar.')
+      return false
     } finally {
       setAuthorizing(false)
     }
