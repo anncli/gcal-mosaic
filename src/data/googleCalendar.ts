@@ -1,3 +1,5 @@
+import { rangeWindow } from '../dates'
+import type { DateRange } from '../dates'
 import { DateTime, IANAZone } from 'luxon'
 import type { CalendarEvent, CalendarMetadata } from '../mosaic/types'
 
@@ -86,12 +88,6 @@ export function initialCalendarIds(calendars: readonly GoogleCalendar[]) {
 
 export function calendarTimeZone(calendars: readonly GoogleCalendar[], browserZone = DateTime.local().zoneName) {
   return calendars.find(({ primary }) => primary)?.timeZone ?? (IANAZone.isValidZone(browserZone) ? browserZone : 'UTC')
-}
-
-export function yearWindow(year: number, timeZone: string) {
-  const midnight = (boundaryYear: number) => DateTime.fromObject({ year: boundaryYear, month: 1, day: 1 }, { zone: timeZone })
-    .getPossibleOffsets().reduce((earlier, candidate) => candidate < earlier ? candidate : earlier)
-  return { start: midnight(year), end: midnight(year + 1) }
 }
 
 export function normalizeEvent(
@@ -200,8 +196,9 @@ export function createGoogleCalendarProvider(
     return labels
   }
 
-  async function readEvents(calendar: GoogleCalendar, year: number, timeZone: string) {
-    const { start, end } = yearWindow(year, timeZone)
+  async function readEvents(calendar: GoogleCalendar, range: DateRange, timeZone: string) {
+    const { start, end } = rangeWindow(range, timeZone)
+    if (start >= end) return { events: [], missingLabels: false }
     const entries = await list<GoogleEvent>(`calendars/${encodeURIComponent(calendar.id)}/events`, {
       fields: eventFields,
       timeMin: start.toISO({ suppressMilliseconds: true })!,
@@ -222,11 +219,11 @@ export function createGoogleCalendarProvider(
     return { events, missingLabels: [...activeLabelIds].some((id) => !hex(labels?.get(id))) }
   }
 
-  function loadEvents(calendar: GoogleCalendar, year: number, timeZone: string) {
-    const key = JSON.stringify([calendar.id, year, timeZone])
+  function loadEvents(calendar: GoogleCalendar, range: DateRange, timeZone: string) {
+    const key = JSON.stringify([calendar.id, range.start, range.end, timeZone])
     const cached = eventCache.get(key)
     if (cached) return cached
-    const result = readEvents(calendar, year, timeZone).catch((error: unknown) => {
+    const result = readEvents(calendar, range, timeZone).catch((error: unknown) => {
       eventCache.delete(key)
       throw error
     })

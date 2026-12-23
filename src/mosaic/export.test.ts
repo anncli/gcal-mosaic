@@ -1,13 +1,14 @@
+import { presetPeriod } from '../dates'
 import { describe, expect, it } from 'vitest'
 import { brand } from '../brand'
 import { defaultMosaicSettings } from './config'
-import { getExportArtworkConfig, getExportCopy, getExportLayout, paintExport } from './export'
+import { getExportArtworkConfig, getExportCopy, getExportFilename, getExportLayout, paintExport } from './export'
 import { calculateMosaic } from './geometry'
 import type { CalendarEvent, MosaicConfig } from './types'
 
 const config: MosaicConfig = {
   ...defaultMosaicSettings,
-  year: 2026,
+  range: presetPeriod('calendar', 2026).range,
   timeZone: 'America/New_York',
   calendarIds: ['art'],
   visibleStartHour: 6,
@@ -18,6 +19,8 @@ const config: MosaicConfig = {
   backgroundStyle: 'textured',
   showMonthLabels: false,
 }
+
+const annualCopy = getExportCopy(presetPeriod('calendar', 2026))
 
 const events: CalendarEvent[] = Array.from({ length: 12 }, (_, index) => {
   const month = String(index + 1).padStart(2, '0')
@@ -36,18 +39,18 @@ describe('export layouts', () => {
     ['raw', 2400, 3200, 3], ['gallery', 2400, 3200, 3],
     ['story', 1080, 1920, 3], ['notion', 2400, 600, 12],
   ] as const)('sets the output and month grid for %s', (format, width, height, monthColumns) => {
-    expect(getExportLayout(format)).toMatchObject({ width, height, monthColumns })
+    expect(getExportLayout(format, config)).toMatchObject({ width, height, monthColumns })
   })
 
   it.each(['raw', 'notion'] as const)('leaves %s edge to edge, including when copy exists', (format) => {
-    const layout = getExportLayout(format, true)
+    const layout = getExportLayout(format, config, true)
     expect(layout.artwork).toEqual({ x: 0, y: 0, width: layout.width, height: layout.height })
     expect(layout.frame).toBeUndefined()
   })
 
   it('reserves balanced gallery margins and keeps the artwork fixed when text is customized', () => {
-    const defaultLayout = getExportLayout('gallery')
-    const { artwork, frame } = getExportLayout('gallery', true)
+    const defaultLayout = getExportLayout('gallery', config)
+    const { artwork, frame } = getExportLayout('gallery', config, true)
     expect(defaultLayout.artwork).toEqual({ x: 300, y: 280, width: 1800, height: 2400 })
     expect(artwork).toEqual(defaultLayout.artwork)
     expect(frame!.titleY - frame!.titleSize).toBeGreaterThan(artwork.y + artwork.height)
@@ -55,15 +58,15 @@ describe('export layouts', () => {
   })
 
   it('follows the current year until the title is customized and restores that year without overrides', () => {
-    expect(getExportCopy(2026)).toEqual({ title: '2026', subtitle: 'A year of your time.' })
-    expect(getExportCopy(2027, { subtitle: 'A new season' })).toEqual({ title: '2027', subtitle: 'A new season' })
-    expect(getExportCopy(2027, { title: 'Field notes' }).title).toBe('Field notes')
-    expect(getExportCopy(2027, {})).toEqual({ title: '2027', subtitle: 'A year of your time.' })
+    expect(getExportCopy(presetPeriod('calendar', 2026))).toEqual({ title: '2026', subtitle: 'A year of your time.' })
+    expect(getExportCopy(presetPeriod('calendar', 2027), { subtitle: 'A new season' })).toEqual({ title: '2027', subtitle: 'A new season' })
+    expect(getExportCopy(presetPeriod('calendar', 2027), { title: 'Field notes' }).title).toBe('Field notes')
+    expect(getExportCopy(presetPeriod('calendar', 2027), {})).toEqual({ title: '2027', subtitle: 'A year of your time.' })
   })
 
   it('raises the Story artwork and keeps its captions within the safe area', () => {
-    const { width, height, artwork, frame } = getExportLayout('story', true)
-    expect(artwork).toEqual(getExportLayout('story').artwork)
+    const { width, height, artwork, frame } = getExportLayout('story', config, true)
+    expect(artwork).toEqual(getExportLayout('story', config).artwork)
     expect(artwork.width / artwork.height).toBe(3 / 4)
     expect(artwork.x * 2 + artwork.width).toBe(width)
     expect(artwork.y).toBe(344)
@@ -76,36 +79,40 @@ describe('export layouts', () => {
   })
 
   it('keeps the Story wordmark separate from the other formats’ corner logos', () => {
-    const credited = getExportLayout('story', true)
-    const hidden = getExportLayout('story', true, false)
+    const credited = getExportLayout('story', config, true)
+    const hidden = getExportLayout('story', config, true, false)
     expect(credited.artwork).toEqual(hidden.artwork)
     expect(credited.frame!.creditY).toBeGreaterThan(credited.frame!.subtitleY)
-    expect(getExportLayout('story').frame!.creditY).toBe(credited.frame!.creditY)
-    expect(getExportLayout('story', false).frame!.creditY).toBeLessThan(credited.frame!.creditY!)
+    expect(getExportLayout('story', config).frame!.creditY).toBe(credited.frame!.creditY)
+    expect(getExportLayout('story', config, false).frame!.creditY).toBeLessThan(credited.frame!.creditY!)
     expect(hidden.frame).toMatchObject({ subtitleY: 1566, creditY: undefined })
     for (const format of ['raw', 'gallery', 'notion'] as const) {
-      const layout = getExportLayout(format)
+      const layout = getExportLayout(format, config)
       expect(layout.frame?.creditY).toBeUndefined()
       expect(layout.cornerCredit).toBeDefined()
       expect(layout.cornerCredit!.right).toBeLessThan(layout.width)
       expect(layout.cornerCredit!.centerY + layout.cornerCredit!.size / 2).toBeLessThan(layout.height)
-      expect(getExportLayout(format, true, false).cornerCredit).toBeUndefined()
+      expect(getExportLayout(format, config, true, false).cornerCredit).toBeUndefined()
     }
-    expect(getExportLayout('gallery').cornerCredit!.centerY).toBeGreaterThan(2912)
+    expect(getExportLayout('gallery', config).cornerCredit!.centerY).toBeGreaterThan(2912)
   })
 })
 
 describe('export artwork', () => {
   it.each(['raw', 'gallery', 'story'] as const)('reuses the unchanged portrait configuration for %s', (format) => {
-    expect(getExportArtworkConfig(config, getExportLayout(format, true))).toBe(config)
+    expect(getExportArtworkConfig(config, getExportLayout(format, config, true))).toBe(config)
   })
 
   it('recalculates Notion months in chronological order while preserving the active settings', () => {
-    const artworkConfig = getExportArtworkConfig(config, getExportLayout('notion'))
-    expect(artworkConfig).toEqual({ ...config, width: 2400, height: 600, monthColumns: 12 })
+    const artworkConfig = getExportArtworkConfig(config, getExportLayout('notion', config))
+    expect(artworkConfig).toEqual({ ...config, width: 2400, height: 600, monthColumns: 12, dayRows: [365] })
 
     const rectangles = calculateMosaic(events, artworkConfig)
-    expect(rectangles.map(({ x }) => x)).toEqual(events.map((_, index) => index * 200))
+    const starts = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    for (const [index, rect] of rectangles.entries()) {
+      expect(rect.x).toBeCloseTo(starts[index] * 2400 / 365)
+      expect(rect.width).toBeCloseTo(2400 / 365)
+    }
     expect(rectangles.every(({ y, height, color }) => y >= 0 && y + height <= 600 && color === '#B54031')).toBe(true)
     const clock = calculateMosaic(events, { ...artworkConfig, timeMode: 'clock' })
     expect(rectangles[0].height).toBeGreaterThan(clock[0].height)
@@ -113,7 +120,7 @@ describe('export artwork', () => {
   })
 
   it('paints the frame, unscaled artwork, and fitted copy directly into the target canvas', () => {
-    const layout = getExportLayout('gallery', true, false)
+    const layout = getExportLayout('gallery', config, true, false)
     const rectangles = [{ x: 0, y: 0, width: 1, height: 1, color: '#B54031' }]
     const fills: { color: string; bounds: number[] }[] = []
     const captions: { text: string; x: number; y: number; width: number; font: string }[] = []
@@ -144,18 +151,18 @@ describe('export artwork', () => {
     ])
 
     captions.length = 0
-    paintExport(context as unknown as CanvasRenderingContext2D, layout, { ...config, year: 2027 }, [])
+    paintExport(context as unknown as CanvasRenderingContext2D, layout, config, [], getExportCopy(presetPeriod('calendar', 2027)))
     expect(captions.map(({ text, x }) => [text, x])).toEqual([['2027', 300], ['A year of your time.', 300]])
 
     for (const format of ['raw', 'gallery', 'notion'] as const) {
       captions.length = 0
-      paintExport(context as unknown as CanvasRenderingContext2D, getExportLayout(format), config, [])
+      paintExport(context as unknown as CanvasRenderingContext2D, getExportLayout(format, config), config, [], annualCopy)
       expect(captions.at(-1)?.text).toBe('GCal Mosaic')
     }
   })
 
   it.each([true, false])('right-aligns Notion text on one panel with watermark enabled = %s', (showWatermark) => {
-    const layout = getExportLayout('notion', true, showWatermark)
+    const layout = getExportLayout('notion', config, true, showWatermark)
     const fills: { color: string; bounds: number[] }[] = []
     const captions: { text: string; x: number; y: number; align: string }[] = []
     const context = {
@@ -169,8 +176,8 @@ describe('export artwork', () => {
       fillText(text: string, x: number, y: number) { captions.push({ text, x, y, align: this.textAlign }) },
     }
     paintExport(context as unknown as CanvasRenderingContext2D, layout, {
-      ...getExportArtworkConfig(config, layout), year: 2027, backgroundStyle: 'solid',
-    }, [])
+      ...getExportArtworkConfig(config, layout), backgroundStyle: 'solid',
+    }, [], getExportCopy(presetPeriod('calendar', 2027)))
 
     expect(fills.slice(0, 2)).toEqual([
       { color: config.backgroundColor, bounds: [0, 0, 2400, 600] },
@@ -196,7 +203,7 @@ describe('export artwork', () => {
     ['#777777', '#000000', '#000000'],
     ['#757575', '#FFFFFF', '#FFFFFF'],
   ])('paints the Story frame in %s and adapts all text colors', (backgroundColor, titleInk, secondaryInk) => {
-    const layout = getExportLayout('story')
+    const layout = getExportLayout('story', config)
     const fills: { color: string; bounds: number[] }[] = []
     const textColors: string[] = []
     const context = {
@@ -209,7 +216,7 @@ describe('export artwork', () => {
       fillText() { textColors.push(this.fillStyle) },
     }
 
-    paintExport(context as unknown as CanvasRenderingContext2D, layout, { ...config, backgroundColor }, [])
+    paintExport(context as unknown as CanvasRenderingContext2D, layout, { ...config, backgroundColor }, [], annualCopy)
 
     expect(fills[0]).toEqual({ color: backgroundColor, bounds: [0, 0, 1080, 1920] })
     expect(fills[1]).toEqual({ color: backgroundColor, bounds: [126, 344, 828, 1104] })
@@ -225,7 +232,7 @@ describe('export artwork', () => {
   })
 
   it('paints the shared logo and wordmark below the Story mosaic and captions inside the safe area', () => {
-    const layout = getExportLayout('story', true)
+    const layout = getExportLayout('story', config, true)
     const fills: { color: string; x: number; y: number; width: number; height: number }[] = []
     const captions: { text: string; x: number; y: number }[] = []
     const context = {
@@ -254,12 +261,58 @@ describe('export artwork', () => {
 
     fills.length = 0
     captions.length = 0
-    paintExport(canvasContext, getExportLayout('story', true, false), settings, [], copy)
+    paintExport(canvasContext, getExportLayout('story', config, true, false), settings, [], copy)
     expect(fills).toHaveLength(2)
     expect(captions.map(({ text }) => text)).toEqual(['A year in color', '2026'])
 
     captions.length = 0
-    paintExport(canvasContext, getExportLayout('story'), settings, [])
+    paintExport(canvasContext, getExportLayout('story', config), settings, [], annualCopy)
     expect(captions.map(({ text }) => text)).toEqual(['2026', 'A year of your time.', brand.name])
   })
+})
+
+describe('period exports', () => {
+  it.each([
+    ['calendar', 2026, '2026', 'A year of your time.', '2026'],
+    ['academic', 2026, '2026–2027', 'A year of your time.', '2026-2027'],
+    ['fall', 2026, 'Fall 2026', 'A semester of your time.', 'fall-2026'],
+    ['spring', 2027, 'Spring 2027', 'A semester of your time.', 'spring-2027'],
+  ] as const)('adapts the caption and filename for %s', (kind, year, title, subtitle, slug) => {
+    const period = presetPeriod(kind, year)
+    expect(getExportCopy(period)).toEqual({ title, subtitle })
+    expect(getExportFilename(period, 'story')).toBe(`gcal-mosaic-${slug}-story.png`)
+  })
+
+  it('uses concise custom captions and full dates in the filename', () => {
+    const period = { kind: 'custom', range: { start: '2026-02-12', end: '2026-04-18' } } as const
+    expect(getExportCopy(period)).toEqual({ title: 'Feb 12–Apr 18, 2026', subtitle: 'A slice of your time.' })
+    expect(getExportFilename(period, 'raw')).toBe('gcal-mosaic-custom-2026-02-12-to-2026-04-18-raw.png')
+  })
+
+  it('preserves a semester portrait grid and exports the same months in one Notion row', () => {
+    const range = presetPeriod('fall', 2026).range
+    const semester = { ...config, range, monthColumns: 2 }
+    expect(getExportArtworkConfig(semester, getExportLayout('gallery', semester))).toBe(semester)
+    const exported = getExportArtworkConfig(semester, getExportLayout('notion', semester))
+    expect(exported.monthColumns).toBe(4)
+    const starts = [0, 30, 61, 91]
+    calculateMosaic(events, exported).forEach(({ x }, index) => expect(x).toBeCloseTo(starts[index] * 2400 / 122))
+  })
+})
+
+it('fills the Notion width with one equal strip per selected day', () => {
+  const settings = { ...config, range: { start: '2026-04-12', end: '2026-07-18' }, monthColumns: 2 }
+  const exported = getExportArtworkConfig(settings, getExportLayout('notion', settings))
+  const first = { ...events[3], startMs: Date.parse('2026-04-12T15:00Z'), endMs: Date.parse('2026-04-12T16:00Z') }
+  const last = { ...events[6], startMs: Date.parse('2026-07-18T15:00Z'), endMs: Date.parse('2026-07-18T16:00Z') }
+  const rectangles = calculateMosaic([first, ...events, last], exported)
+  expect(rectangles).toHaveLength(5)
+  const dayWidth = 2400 / 98
+  for (const [index, rect] of rectangles.entries()) {
+    expect(rect.x).toBeCloseTo([0, 19, 50, 80, 97][index] * dayWidth)
+    expect(rect.width).toBeCloseTo(dayWidth)
+  }
+  expect(rectangles[0].x).toBe(0)
+  expect(rectangles[4].x + dayWidth).toBeCloseTo(2400)
+  expect(rectangles.every(({ y }) => y === rectangles[0].y)).toBe(true)
 })

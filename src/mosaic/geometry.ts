@@ -1,17 +1,7 @@
 import { DateTime } from 'luxon'
-import { monthSize, monthsPerYear } from './config'
+import { localBoundary } from '../dates'
+import { monthRegions } from './config'
 import type { CalendarEvent, MosaicConfig, RenderableRectangle } from './types'
-
-function localBoundary(date: DateTime, hour: number, timeZone: string) {
-  const civilDate = hour === 24 ? date.plus({ days: 1 }) : date
-  const local = DateTime.fromObject(
-    { year: civilDate.year, month: civilDate.month, day: civilDate.day, hour: hour % 24 },
-    { zone: timeZone },
-  )
-
-  // Choose the earlier instant if a clock hour occurs twice.
-  return Math.min(...local.getPossibleOffsets().map((offset) => offset.toMillis()))
-}
 
 function compareText(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0
@@ -38,17 +28,16 @@ export function calculateMosaic(
   events: readonly CalendarEvent[],
   config: MosaicConfig,
 ): RenderableRectangle[] {
-  const { year, timeZone, visibleStartHour, visibleEndHour, width, height, monthColumns } = config
+  const { timeZone, visibleStartHour, visibleEndHour, width, height, monthColumns } = config
   const compressed = config.timeMode === 'compressed'
   const unoccupiedTimeScale = config.unoccupiedTimeScale ?? 0.2
 
-  if (!Number.isInteger(year) || year < 1 || year > 9999
-    || !DateTime.fromObject({ year }, { zone: timeZone }).isValid
+  if (!DateTime.now().setZone(timeZone).isValid
     || !Number.isInteger(visibleStartHour) || !Number.isInteger(visibleEndHour)
     || visibleStartHour < 0 || visibleEndHour > 24 || visibleStartHour >= visibleEndHour
-    || !Number.isInteger(monthColumns) || monthColumns < 1 || monthColumns > monthsPerYear
+    || !Number.isInteger(monthColumns) || monthColumns < 1 || monthColumns > 12
     || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    throw new RangeError('Invalid mosaic year, time zone, visible hours, or dimensions.')
+    throw new RangeError('Invalid mosaic time zone, visible hours, or dimensions.')
   }
   if (compressed && (!Number.isFinite(unoccupiedTimeScale) || unoccupiedTimeScale < 0 || unoccupiedTimeScale > 1)) {
     throw new RangeError('Unoccupied time scale must be between 0 and 1.')
@@ -60,20 +49,16 @@ export function calculateMosaic(
     && Number.isFinite(event.startMs) && Number.isFinite(event.endMs) && event.endMs > event.startMs,
   ).sort(compareEvents)
   const rectangles: RenderableRectangle[] = []
-  const { monthWidth, monthHeight } = monthSize(config)
   let nextEvent = 0
   let ongoing: CalendarEvent[] = []
 
-  for (let month = 1; month <= monthsPerYear; month++) {
-    const column = (month - 1) % monthColumns
-    const monthTop = Math.floor((month - 1) / monthColumns) * monthHeight
-    const firstOfMonth = DateTime.utc(year, month, 1)
-    const daysInMonth = firstOfMonth.daysInMonth ?? 0
+  for (const region of monthRegions(config)) {
+    const { first, days, dayWidth, x: monthLeft, y: monthTop, height: monthHeight } = region
 
-    for (let dayIndex = 0; dayIndex < daysInMonth; dayIndex++) {
-      const date = firstOfMonth.plus({ days: dayIndex })
-      const windowStart = localBoundary(date, visibleStartHour, timeZone)
-      const windowEnd = localBoundary(date, visibleEndHour, timeZone)
+    for (let dayIndex = 0; dayIndex < days; dayIndex++) {
+      const date = first.plus({ days: dayIndex })
+      const windowStart = localBoundary(date, visibleStartHour, timeZone).toMillis()
+      const windowEnd = localBoundary(date, visibleEndHour, timeZone).toMillis()
 
       // A skipped civil date or a window entirely inside a clock jump stays empty.
       if (windowStart >= windowEnd || DateTime.fromMillis(windowStart, { zone: timeZone }).day !== date.day) {
@@ -94,8 +79,7 @@ export function calculateMosaic(
       ]).sort((a, b) => a.at - b.at)
 
       const active = new Set<CalendarEvent>()
-      const dayLeft = (column + dayIndex / daysInMonth) * monthWidth
-      const dayWidth = monthWidth / daysInMonth
+      const dayLeft = monthLeft + dayIndex * dayWidth
       const windowDuration = windowEnd - windowStart
       let visualDuration = windowDuration
       if (compressed) {

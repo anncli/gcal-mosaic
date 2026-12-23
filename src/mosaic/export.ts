@@ -1,6 +1,7 @@
 import { brand } from '../brand'
 import { paintMosaic } from './canvas'
-import { defaultMosaicSettings, monthsPerYear } from './config'
+import { civilRange, periodTitle } from '../dates'
+import type { Period } from '../dates'
 import type { MosaicConfig, RectangleBounds, RenderableRectangle } from './types'
 
 export const exportFormats = {
@@ -43,9 +44,14 @@ interface ExportLayout {
 
 const warmWhite = '#FBF8F1'
 
-export function getExportLayout(format: ExportFormat, hasCopy = true, showBrandCredit = true): ExportLayout {
+export function getExportLayout(
+  format: ExportFormat,
+  config: Pick<MosaicConfig, 'range' | 'monthColumns'>,
+  hasCopy = true,
+  showBrandCredit = true,
+): ExportLayout {
   const { width, height } = exportFormats[format]
-  const { monthColumns } = defaultMosaicSettings
+  const { monthColumns } = config
 
   if (format === 'gallery') {
     const artwork = { x: 300, y: 280, width: 1800, height: 2400 }
@@ -85,7 +91,7 @@ export function getExportLayout(format: ExportFormat, hasCopy = true, showBrandC
 
   return {
     format, width, height,
-    monthColumns: notion ? monthsPerYear : monthColumns,
+    monthColumns: notion ? civilRange(config.range).months : monthColumns,
     artwork: { x: 0, y: 0, width, height },
     captionPlate,
     cornerCredit: showBrandCredit ? {
@@ -96,15 +102,28 @@ export function getExportLayout(format: ExportFormat, hasCopy = true, showBrandC
   }
 }
 
-export function getExportCopy(year: number, overrides: Partial<ExportCopy> = {}): ExportCopy {
+export function getExportCopy(period: Period, overrides: Partial<ExportCopy> = {}): ExportCopy {
+  const subtitle = period.kind === 'fall' || period.kind === 'spring' ? 'A semester of your time.'
+    : period.kind === 'custom' ? 'A slice of your time.'
+    : 'A year of your time.'
   return {
-    title: overrides.title ?? String(year),
-    subtitle: overrides.subtitle ?? 'A year of your time.',
+    title: overrides.title ?? periodTitle(period),
+    subtitle: overrides.subtitle ?? subtitle,
   }
+}
+
+export function getExportFilename(period: Period, format: ExportFormat) {
+  const slug = period.kind === 'custom'
+    ? `custom-${period.range.start}-to-${period.range.end}`
+    : periodTitle(period).toLowerCase().replace(/[ –]/g, '-')
+  return `gcal-mosaic-${slug}-${format}.png`
 }
 
 export function getExportArtworkConfig(config: MosaicConfig, layout: ExportLayout): MosaicConfig {
   const { width, height } = layout.artwork
+  if (layout.format === 'notion') {
+    return { ...config, width, height, monthColumns: layout.monthColumns, dayRows: [civilRange(config.range).days] }
+  }
   if (layout.monthColumns === config.monthColumns && width * config.height === height * config.width) return config
   return { ...config, width, height, monthColumns: layout.monthColumns }
 }
@@ -221,7 +240,7 @@ export function paintExport(
   layout: ExportLayout,
   config: MosaicConfig,
   rectangles: readonly RenderableRectangle[],
-  overrides: Partial<ExportCopy> = {},
+  copy: ExportCopy,
 ) {
   if (layout.frame) {
     context.fillStyle = layout.frame.color ?? config.backgroundColor
@@ -230,7 +249,6 @@ export function paintExport(
 
   paintMosaic(context, config, rectangles, layout.artwork)
   if (layout.frame) {
-    const copy = getExportCopy(config.year, overrides)
     const ink = layout.format === 'story' ? storyInk(config.backgroundColor) : darkInk
     if (copy.title.trim() || copy.subtitle.trim()) paintCaption(context, layout, layout.frame, copy, ink)
     if (layout.frame.creditY !== undefined) {
@@ -241,7 +259,7 @@ export function paintExport(
     const { bounds: { x, y, width, height }, text } = layout.captionPlate
     context.fillStyle = warmWhite
     context.fillRect(x, y, width, height)
-    paintCaption(context, layout, text, getExportCopy(config.year), darkInk)
+    paintCaption(context, layout, text, copy, darkInk)
   }
   if (layout.cornerCredit) {
     const { right, centerY, size } = layout.cornerCredit

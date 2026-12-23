@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
+import { presetPeriod } from './dates'
 import { generateMockEvents, mockCalendars, mockTimeZone } from './data/mockCalendar'
 import { MosaicCanvas } from './MosaicCanvas'
 import { defaultMosaicSettings } from './mosaic/config'
@@ -39,7 +40,7 @@ const examples: readonly {
   {
     config: {
       ...defaultMosaicSettings,
-      year: 2025,
+      range: presetPeriod('calendar', 2025).range,
       timeZone: mockTimeZone,
       calendarIds: ['classes', 'exercise', 'social'],
       timeMode: 'compressed',
@@ -51,7 +52,7 @@ const examples: readonly {
   {
     config: {
       ...defaultMosaicSettings,
-      year: 2026,
+      range: presetPeriod('calendar', 2026).range,
       timeZone: mockTimeZone,
       calendarIds: mockCalendars.map(({ id }) => id),
       timeMode: 'compressed',
@@ -62,7 +63,7 @@ const examples: readonly {
   {
     config: {
       ...defaultMosaicSettings,
-      year: 2024,
+      range: presetPeriod('calendar', 2024).range,
       timeZone: mockTimeZone,
       calendarIds: ['work', 'exercise', 'social'],
       showMonthLabels: false,
@@ -77,7 +78,7 @@ function SampleArtwork({ config, palette, featured }: {
   featured: boolean
 }) {
   const rectangles = useMemo(() => {
-    const events = generateMockEvents(config.year)
+    const events = generateMockEvents(config.range)
     return calculateMosaic(palette ? events.map((event) => ({
       ...event,
       color: palette[event.color] ?? event.color,
@@ -86,7 +87,7 @@ function SampleArtwork({ config, palette, featured }: {
 
   return (
     <div className={featured ? 'gallery-print featured-print' : 'gallery-print'}>
-      <MosaicCanvas config={config} rectangles={rectangles} description={`Sample ${config.year} mosaic in ${config.timeMode === 'clock' ? 'clock time' : 'compressed time'}`} />
+      <MosaicCanvas config={config} rectangles={rectangles} description={`Sample ${config.range.start.slice(0, 4)} mosaic in ${config.timeMode === 'clock' ? 'clock time' : 'compressed time'}`} />
     </div>
   )
 }
@@ -106,7 +107,7 @@ export function Landing({ connection, notice, onDemo }: { connection: ReactNode;
       </section>
       <figure className="landing-gallery" aria-label="Example mosaics made with demo data">
         {examples.map(({ config, palette }, index) => (
-          <SampleArtwork key={config.year} config={config} palette={palette} featured={index === 1} />
+          <SampleArtwork key={config.range.start} config={config} palette={palette} featured={index === 1} />
         ))}
       </figure>
     </>

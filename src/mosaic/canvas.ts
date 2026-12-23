@@ -1,4 +1,4 @@
-import { defaultMosaicSettings, monthSize } from './config'
+import { defaultMosaicSettings, monthRegions } from './config'
 import { paintTexture } from './texture'
 import type { MosaicConfig, RectangleBounds, RenderableRectangle } from './types'
 
@@ -10,24 +10,35 @@ function pixelEdge(value: number) {
 }
 
 function paintMonthLabels(context: CanvasRenderingContext2D, config: MosaicConfig, bounds: RectangleBounds) {
-  const { monthWidth, monthHeight } = monthSize(config)
-  const regionWidth = monthWidth * bounds.width / config.width
-  const regionHeight = monthHeight * bounds.height / config.height
-  const fontSize = Math.min(regionWidth, regionHeight) * 0.085
-  const inset = fontSize * 0.7
+  const regions = monthRegions(config)
+  const scaleX = bounds.width / config.width
+  const scaleY = bounds.height / config.height
+  const landscape = bounds.width > bounds.height
+  const labelSize = landscape ? bounds.height * 0.05 : Math.min(bounds.width / 3, bounds.height / 4) * 0.085
+  const inset = labelSize * 0.7
 
   context.save()
-  context.font = `600 ${fontSize}px system-ui, sans-serif`
   context.textAlign = 'left'
   context.textBaseline = 'top'
   context.lineJoin = 'round'
-  context.lineWidth = fontSize * 0.2
   context.strokeStyle = '#F8F5EF'
   context.fillStyle = '#494443'
 
-  for (const [index, label] of monthLabels.entries()) {
-    const x = bounds.x + (index % config.monthColumns) * regionWidth + inset
-    const y = bounds.y + Math.floor(index / config.monthColumns) * regionHeight + inset
+  for (const { first, x: left, y: top, width } of regions) {
+    const label = monthLabels[first.month - 1]
+    const visibleWidth = width * scaleX
+    const horizontalInset = Math.min(inset, visibleWidth * 0.12)
+    context.font = `600 ${labelSize}px system-ui, sans-serif`
+    const fullWidth = context.measureText(label).width + labelSize * 0.2
+    const fit = Math.min(1, (visibleWidth - 2 * horizontalInset) / fullWidth)
+    // A few selected days can be too narrow for a legible label at this scale.
+    if (fit < 0.65) continue
+
+    const fontSize = labelSize * fit
+    context.font = `600 ${fontSize}px system-ui, sans-serif`
+    context.lineWidth = fontSize * 0.2
+    const x = bounds.x + left * scaleX + horizontalInset
+    const y = bounds.y + top * scaleY + inset
     context.strokeText(label, x, y)
     context.fillText(label, x, y)
   }

@@ -1,7 +1,8 @@
+import { presetPeriod, rangeWindow } from '../dates'
 import { describe, expect, it, vi } from 'vitest'
 import {
   calendarTimeZone, createGoogleCalendarProvider, GoogleCalendarError, initialCalendarIds,
-  normalizeCalendar, normalizeEvent, yearWindow,
+  normalizeCalendar, normalizeEvent,
 } from './googleCalendar'
 
 const colors = {
@@ -74,17 +75,17 @@ describe('Google Calendar normalization', () => {
   })
 
   it('uses explicit local Jan 1 boundaries for zones on either side of UTC', () => {
-    const west = yearWindow(2025, 'America/Los_Angeles')
+    const west = rangeWindow(presetPeriod('calendar', 2025).range, 'America/Los_Angeles')
     expect(west.start.toISO({ suppressMilliseconds: true })).toBe('2025-01-01T00:00:00-08:00')
     expect(west.end.toUTC().toISO()).toBe('2026-01-01T08:00:00.000Z')
-    const east = yearWindow(2024, 'Asia/Kathmandu')
+    const east = rangeWindow(presetPeriod('calendar', 2024).range, 'Asia/Kathmandu')
     expect(east.start.toUTC().toISO()).toBe('2023-12-31T18:15:00.000Z')
     expect(east.end.diff(east.start, 'days').days).toBe(366)
   })
 })
 
 describe('Google Calendar REST provider', () => {
-  it('paginates lists and events, requests minimal fields, and caches by calendar and year', async () => {
+  it('paginates lists and events, requests minimal fields, and caches by calendar and annual date range', async () => {
     const fetchApi = vi.fn<typeof fetch>(async (input, init) => {
       expect(init).toMatchObject({ headers: { Authorization: 'Bearer fake' }, cache: 'no-store', credentials: 'omit' })
       const url = new URL(String(input))
@@ -123,16 +124,49 @@ describe('Google Calendar REST provider', () => {
     expect(initialCalendarIds(list)).toEqual([work.id])
     expect(fetchApi).toHaveBeenCalledTimes(3)
 
-    const first = provider.loadEvents(list[0], 2025, 'America/Los_Angeles')
-    expect(provider.loadEvents(list[0], 2025, 'America/Los_Angeles')).toBe(first)
+    const first = provider.loadEvents(list[0], presetPeriod('calendar', 2025).range, 'America/Los_Angeles')
+    expect(provider.loadEvents(list[0], presetPeriod('calendar', 2025).range, 'America/Los_Angeles')).toBe(first)
     expect(await first).toEqual({
       events: [expect.objectContaining({ id: 'a', color: '#94ABCD', startMs: Date.parse('2025-01-01T07:00:00Z') })],
       missingLabels: false,
     })
-    expect(await provider.loadEvents(list[0], 2025, 'America/Los_Angeles')).toEqual(await first)
+    expect(await provider.loadEvents(list[0], presetPeriod('calendar', 2025).range, 'America/Los_Angeles')).toEqual(await first)
     expect(fetchApi).toHaveBeenCalledTimes(6)
-    expect((await provider.loadEvents(list[0], 2024, 'America/Los_Angeles')).events).toHaveLength(2)
+    expect((await provider.loadEvents(list[0], presetPeriod('calendar', 2024).range, 'America/Los_Angeles')).events).toHaveLength(2)
     expect(fetchApi).toHaveBeenCalledTimes(8)
+  })
+
+  it('uses inclusive cross-year dates and caches separately by both bounds, calendar and zone', async () => {
+    const fetchApi = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ items: [
+      { id: 'ends-at-start', start: { dateTime: '2025-09-10T20:00:00-07:00' }, end: { dateTime: '2025-09-11T00:00:00-07:00' } },
+      { id: 'overlaps-start', start: { dateTime: '2025-09-10T23:00:00-07:00' }, end: { dateTime: '2025-09-11T01:00:00-07:00' } },
+      { id: 'overlaps-end', start: { dateTime: '2026-01-14T23:00:00-08:00' }, end: { dateTime: '2026-01-15T01:00:00-08:00' } },
+      { id: 'starts-at-end', start: { dateTime: '2026-01-15T00:00:00-08:00' }, end: { dateTime: '2026-01-15T01:00:00-08:00' } },
+    ] }))
+    const provider = createGoogleCalendarProvider('fake', false, vi.fn(), fetchApi)
+    const range = { start: '2025-09-11', end: '2026-01-14' }
+    const zone = 'America/Los_Angeles'
+    const first = provider.loadEvents(work, range, zone)
+    expect(provider.loadEvents(work, { ...range }, zone)).toBe(first)
+    expect((await first).events.map(({ id }) => id)).toEqual(['overlaps-start', 'overlaps-end'])
+    const firstParams = new URL(String(fetchApi.mock.calls[0][0])).searchParams
+    expect(firstParams.get('timeMin')).toBe('2025-09-11T00:00:00-07:00')
+    expect(firstParams.get('timeMax')).toBe('2026-01-15T00:00:00-08:00')
+
+    await provider.loadEvents(work, { ...range, start: '2025-09-12' }, zone)
+    await provider.loadEvents(work, { ...range, end: '2026-01-13' }, zone)
+    await provider.loadEvents(work, range, 'UTC')
+    await provider.loadEvents({ ...work, id: 'second' }, range, zone)
+    expect(fetchApi).toHaveBeenCalledTimes(5)
+    expect(provider.loadEvents(work, range, zone)).toBe(first)
+  })
+
+  it('does not query Google for a civil day skipped by a time zone change', async () => {
+    const fetchApi = vi.fn<typeof fetch>()
+    const provider = createGoogleCalendarProvider('fake', false, vi.fn(), fetchApi)
+    await expect(provider.loadEvents(work, { start: '2011-12-30', end: '2011-12-30' }, 'Pacific/Apia'))
+      .resolves.toEqual({ events: [], missingLabels: false })
+    expect(fetchApi).not.toHaveBeenCalled()
   })
 
   it('discards a partial failed list and retries all pages of that calendar', async () => {
@@ -142,9 +176,9 @@ describe('Google Calendar REST provider', () => {
       .mockResolvedValueOnce(Response.json({ items: [timed] }))
     const unauthorized = vi.fn()
     const provider = createGoogleCalendarProvider('fake', false, unauthorized, fetchApi)
-    await expect(provider.loadEvents(work, 2025, 'UTC')).rejects.toMatchObject({ status: 503 })
+    await expect(provider.loadEvents(work, presetPeriod('calendar', 2025).range, 'UTC')).rejects.toMatchObject({ status: 503 })
     expect(unauthorized).not.toHaveBeenCalled()
-    await expect(provider.loadEvents(work, 2025, 'UTC')).resolves.toMatchObject({ events: [{ id: 'a' }] })
+    await expect(provider.loadEvents(work, presetPeriod('calendar', 2025).range, 'UTC')).resolves.toMatchObject({ events: [{ id: 'a' }] })
     expect(new URL(String(fetchApi.mock.calls[2][0])).searchParams.get('pageToken')).toBeNull()
   })
 
@@ -154,8 +188,8 @@ describe('Google Calendar REST provider', () => {
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
     const unauthorized = vi.fn()
     const provider = createGoogleCalendarProvider('fake', true, unauthorized, fetchApi)
-    await expect(provider.loadEvents(work, 2025, 'UTC')).rejects.toBeInstanceOf(GoogleCalendarError)
-    await expect(provider.loadEvents(work, 2025, 'UTC')).rejects.toMatchObject({ status: 401 })
+    await expect(provider.loadEvents(work, presetPeriod('calendar', 2025).range, 'UTC')).rejects.toBeInstanceOf(GoogleCalendarError)
+    await expect(provider.loadEvents(work, presetPeriod('calendar', 2025).range, 'UTC')).rejects.toMatchObject({ status: 401 })
     expect(unauthorized).toHaveBeenCalledOnce()
   })
 
@@ -164,7 +198,7 @@ describe('Google Calendar REST provider', () => {
       .mockResolvedValueOnce(Response.json({ items: [{ ...timed, eventLabelId: 'label' }] }))
       .mockResolvedValueOnce(new Response(null, { status: 403 }))
     const provider = createGoogleCalendarProvider('fake', canReadLabels, vi.fn(), fetchApi)
-    await expect(provider.loadEvents(work, 2025, 'UTC')).resolves.toMatchObject({
+    await expect(provider.loadEvents(work, presetPeriod('calendar', 2025).range, 'UTC')).resolves.toMatchObject({
       events: [{ color: work.color }], missingLabels: true,
     })
     expect(fetchApi).toHaveBeenCalledTimes(canReadLabels ? 2 : 1)

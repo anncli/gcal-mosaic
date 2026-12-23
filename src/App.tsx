@@ -2,14 +2,17 @@ import { DateTime } from 'luxon'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { brand, brandColumnGradients } from './brand'
 import googleLogo from './assets/google-g.png'
+import { formatDateRange, periodTitle } from './dates'
 import { generateMockEvents, mockCalendars, mockTimeZone } from './data/mockCalendar'
 import { useGoogleCalendar } from './data/useGoogleCalendar'
 import { ExportDialog } from './ExportDialog'
 import { Landing } from './Landing'
 import { MosaicCanvas } from './MosaicCanvas'
-import { defaultMosaicSettings } from './mosaic/config'
+import { PeriodPicker, resolvePeriod } from './PeriodPicker'
+import type { PeriodSelection } from './PeriodPicker'
+import { defaultMosaicSettings, portraitLayout } from './mosaic/config'
 import { calculateMosaic } from './mosaic/geometry'
-import type { BackgroundStyle, MosaicConfig, RenderableRectangle, TimeMode } from './mosaic/types'
+import type { BackgroundStyle, CalendarEvent, MosaicConfig, RenderableRectangle, TimeMode } from './mosaic/types'
 
 const timeModes = [
   { value: 'clock', label: 'Clock time' },
@@ -20,8 +23,7 @@ const backgroundStyles = [
   { value: 'textured', label: 'Textured' },
 ] as const
 const hours = Array.from({ length: 25 }, (_, hour) => hour)
-const minYear = 1900
-const maxYear = 2100
+const emptyEvents: readonly CalendarEvent[] = []
 
 function formatHour(hour: number) {
   return `${String(hour).padStart(2, '0')}:00`
@@ -35,7 +37,7 @@ function MosaicPreview({ config, rectangles, status, source, zoneLabel }: {
   zoneLabel: string
 }) {
   const calendarCount = config.calendarIds.length
-  const description = `${status}. ${source}. Visible hours ${formatHour(config.visibleStartHour)} to ${formatHour(config.visibleEndHour)}, ${zoneLabel}. ${calendarCount} calendars selected.`
+  const description = `${status}. ${source}. ${formatDateRange(config.range)}. Visible hours ${formatHour(config.visibleStartHour)} to ${formatHour(config.visibleEndHour)}, ${zoneLabel}. ${calendarCount} calendars selected.`
 
   return (
     <figure className="preview">
@@ -54,8 +56,13 @@ export function App() {
   const [view, setView] = useState<'landing' | 'studio'>('landing')
   const mainRef = useRef<HTMLElement>(null)
   const previousView = useRef(view)
-  const [year, setYear] = useState(() => DateTime.now().setZone(mockTimeZone).year)
-  const [yearInput, setYearInput] = useState(String(year))
+  const [selection, setSelection] = useState<PeriodSelection>(() => ({
+    kind: 'calendar',
+    year: String(DateTime.now().setZone(mockTimeZone).year),
+  }))
+  const { period } = useMemo(() => resolvePeriod(selection), [selection])
+  const range = period?.range ?? null
+  const layout = useMemo(() => period ? portraitLayout(period) : null, [period])
   const [source, setSource] = useState<'demo' | 'google'>('demo')
   const [demoCalendarIds, setDemoCalendarIds] = useState(() => mockCalendars.map(({ id }) => id))
   const [visibleStartHour, setVisibleStartHour] = useState(defaultMosaicSettings.visibleStartHour)
@@ -67,7 +74,7 @@ export function App() {
   const [exportOpen, setExportOpen] = useState(false)
 
   const usingGoogle = source === 'google'
-  const google = useGoogleCalendar(view === 'studio' && usingGoogle, year)
+  const google = useGoogleCalendar(view === 'studio' && usingGoogle, range)
 
   useLayoutEffect(() => {
     if (previousView.current === view) return
@@ -79,33 +86,35 @@ export function App() {
   const calendarIds = usingGoogle ? google.calendarIds : demoCalendarIds
   const setCalendarIds = usingGoogle ? google.setCalendarIds : setDemoCalendarIds
   const timeZone = usingGoogle ? google.timeZone : mockTimeZone
-  const demoEvents = useMemo(() => generateMockEvents(year), [year])
+  const showingDemo = view === 'studio' && !usingGoogle
+  const demoEvents = useMemo(() => showingDemo && range ? generateMockEvents(range) : emptyEvents, [showingDemo, range])
   const events = usingGoogle ? google.events : demoEvents
   const sourceLabel = usingGoogle
     ? google.connected ? 'Connected Google Calendar' : 'Google Calendar'
     : 'Synthetic calendar data'
-  const geometryConfig = useMemo<MosaicConfig>(() => ({
+  const geometryConfig = useMemo<MosaicConfig | null>(() => range && layout ? ({
     ...defaultMosaicSettings,
-    year,
+    range,
+    ...layout,
     timeZone,
     calendarIds,
     visibleStartHour,
     visibleEndHour,
     timeMode,
-  }), [year, timeZone, calendarIds, visibleStartHour, visibleEndHour, timeMode])
-  const rectangles = useMemo(() => calculateMosaic(events, geometryConfig), [events, geometryConfig])
-  const config = useMemo<MosaicConfig>(() => ({
+  }) : null, [range, layout, timeZone, calendarIds, visibleStartHour, visibleEndHour, timeMode])
+  const rectangles = useMemo(() => geometryConfig ? calculateMosaic(events, geometryConfig) : [], [events, geometryConfig])
+  const config = useMemo<MosaicConfig | null>(() => geometryConfig ? ({
     ...geometryConfig,
     backgroundColor,
     backgroundStyle,
     showMonthLabels,
-  }), [geometryConfig, backgroundColor, backgroundStyle, showMonthLabels])
+  }) : null, [geometryConfig, backgroundColor, backgroundStyle, showMonthLabels])
   const eventsUnavailable = usingGoogle && calendarIds.length > 0 && google.failedCount === calendarIds.length
-  const exportAvailable = !usingGoogle || (
+  const exportAvailable = !!period && (!usingGoogle || (
     google.connected && !google.loadingCatalog && !google.catalogError && !google.loadingEvents && !eventsUnavailable
-  )
+  ))
 
-  let previewStatus = `${year} mosaic`
+  let previewStatus = period ? `${periodTitle(period)} mosaic` : 'Choose a valid time period'
   if (usingGoogle && !google.connected) previewStatus = 'Connect your calendar to preview'
   else if (usingGoogle && (google.loadingCatalog || google.loadingEvents)) previewStatus = 'Loading Google Calendar…'
   else if (usingGoogle && google.catalogError) previewStatus = 'Could not load calendars'
@@ -113,12 +122,6 @@ export function App() {
   else if (!calendarIds.length) previewStatus = 'No calendars selected'
   else if (eventsUnavailable) previewStatus = 'Could not load events'
   else if (!rectangles.length) previewStatus = 'No timed events in view'
-
-  function updateYear(value: string) {
-    setYearInput(value)
-    const next = Number(value)
-    if (Number.isInteger(next) && next >= minYear && next <= maxYear) setYear(next)
-  }
 
   function openDemo() {
     setSource('demo')
@@ -202,13 +205,17 @@ export function App() {
           </div>
 
           <div className="studio-workspace">
-            <MosaicPreview
-              config={config}
-              rectangles={rectangles}
-              status={previewStatus}
-              source={sourceLabel}
-              zoneLabel={usingGoogle ? timeZone : 'New York time'}
-            />
+            {config ? (
+              <MosaicPreview
+                config={config}
+                rectangles={rectangles}
+                status={previewStatus}
+                source={sourceLabel}
+                zoneLabel={usingGoogle ? timeZone : 'New York time'}
+              />
+            ) : (
+              <div className="preview preview-placeholder" role="status">Choose a valid time period to preview the mosaic.</div>
+            )}
 
             <section className="settings" aria-label="Mosaic settings">
               <fieldset className="settings-group calendar-group">
@@ -245,16 +252,7 @@ export function App() {
                       </>
                     )}
                 </div>
-                <label className="year-label" htmlFor="year">Year</label>
-                <input
-                  id="year"
-                  type="number"
-                  min={minYear}
-                  max={maxYear}
-                  value={yearInput}
-                  onChange={(event) => updateYear(event.currentTarget.value)}
-                  onBlur={() => setYearInput(String(year))}
-                />
+                <PeriodPicker selection={selection} onChange={setSelection} />
                 {calendars.length > 0 && (
                   <div className="calendar-actions">
                     <button type="button" disabled={calendarIds.length === calendars.length} onClick={() => setCalendarIds(calendars.map(({ id }) => id))}>Select all</button>
@@ -372,8 +370,9 @@ export function App() {
         </main>
       )}
 
-      {view === 'studio' && exportOpen && (
+      {view === 'studio' && exportOpen && config && period && (
         <ExportDialog
+          period={period}
           config={config}
           events={events}
           rectangles={rectangles}

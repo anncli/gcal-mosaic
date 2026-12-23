@@ -1,6 +1,6 @@
 # GCal Mosaic
 
-GCal Mosaic turns the colors of your calendar into personal artwork. Explore a year of demo data or connect Google Calendar, arrange events by clock time or compress the gaps, and download a high-resolution PNG.
+GCal Mosaic turns the colors of your calendar into personal artwork. Explore demo data or connect Google Calendar, arrange events by clock time or compress the gaps, and download a high-resolution PNG.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm run dev
 
 Open the address Vite prints. The landing page shows artwork generated from sample calendars. Choose **Try the demo** to open the Mosaic studio with the current year in New York and all five sample calendars selected, or **Connect your calendar** to open the studio with your own calendars.
 
-In the studio, use **Calendar** to connect or disconnect, set the year, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
+In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
 
 ```sh
 npm test         # Run the Vitest suite once
@@ -21,18 +21,24 @@ npm run build    # Type-check and generate dist/
 npm run preview  # Serve the production build locally
 ```
 
+## Time periods
+
+**Calendar year** is the default. The **Academic year** preset starts September 1 of the selected year and ends May 31 of the next year. **Fall semester** covers September through December, and **Spring semester** covers January through May. Open **Adjust dates** to change either date on a preset, or choose **Custom dates** to enter a range directly.
+
+Start and end dates are inclusive. A range can cover up to 12 distinct calendar months, including partial months. The studio waits for valid dates before rendering or requesting events. Day strips share one width across the artwork. Custom dates and adjusted presets balance rows by the number of included days. Row breaks favor month boundaries and can fall within a month. Unmodified presets have fixed arrangements. Spring places three months above two centered months.
+
 ## Download artwork
 
-Choose **Download** in the studio to preview an export. Gallery and Story use the selected year and “A year of your time.” by default. Use **Customize text** to edit those captions or **Restore defaults** to reset them. Notion includes the same caption on a compact, right-aligned panel. Hide the credit using **Show brand credit** or **Show watermark** for the selected format.
+Choose **Download** in the studio to preview an export. Gallery and Story use the selected period in their default captions, such as “Fall 2026” and “A semester of your time.” Use **Customize text** to edit those captions or **Restore defaults** to reset them. Notion includes the same caption on a compact, right-aligned panel. Hide the credit using **Show brand credit** or **Show watermark** for the selected format.
 
 | Format | Size | Composition |
 | --- | --- | --- |
 | Raw mosaic | 2400 × 3200 | Full-bleed 3:4 mosaic |
 | Gallery artwork | 2400 × 3200 | 3:4 mosaic in a warm-white frame with left-aligned captions |
 | Instagram story | 1080 × 1920 | 3:4 mosaic placed above center, with editable captions |
-| Notion cover | 2400 × 600 | Twelve months in one horizontal row with a lower-right caption |
+| Notion cover | 2400 × 600 | All selected days in one full-width row with a lower-right caption |
 
-Choose **Download PNG** to save the same full-resolution image shown in the preview. The filename includes the year and format. Caption edits and branding choices reset when you close the dialog.
+Choose **Download PNG** to save the same full-resolution image shown in the preview. The filename includes the period and format. Caption edits and branding choices reset when you close the dialog.
 
 ## Connect Google Calendar
 
@@ -47,20 +53,20 @@ Configure these read-only scopes in **Data Access**. [Google Calendar scopes](ht
 | Scope | Purpose |
 | --- | --- |
 | `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | Read available calendars, their colors, their visibility, and the primary calendar’s time zone. Also authorizes the standard color palette request. |
-| `https://www.googleapis.com/auth/calendar.events.readonly` | Read event times and color IDs for the selected calendars and year. |
+| `https://www.googleapis.com/auth/calendar.events.readonly` | Read event times and color IDs for the selected calendars and date range. |
 | `https://www.googleapis.com/auth/calendar.calendars.readonly` | Resolve custom event label colors through calendar properties. If you decline this scope, existing legacy event and calendar colors still work. |
 
 If you close or decline the popup, you can retry from the same view or use the demo. When access expires, use **Reconnect your calendar** in the studio to authorize again. **Disconnect** clears the local session and asks Google to revoke the grant. If revocation cannot be confirmed, you can remove access under [Google Account connections](https://myaccount.google.com/connections).
 
 ## Artwork defaults
 
-Both sources use a 3:4 portrait canvas with three columns and four rows of months. Defaults are Clock time, the full day (00:00–24:00), a solid warm off-white background (`#F3EFE6`), and month labels. **Textured** paints a continuous pattern of narrow vertical blocks in subtle variations of the selected background color. The blocks run behind events and across month boundaries. Turn off **Month labels** for an unlabeled mosaic.
+The studio preview uses a 3:4 portrait canvas for demo and Google Calendar data. Defaults are Clock time, the full day (00:00–24:00), a solid warm off-white background (`#F3EFE6`), and month labels. **Textured** paints a continuous pattern of narrow vertical blocks in subtle variations of the selected background color. The blocks run behind events and across month boundaries. Month labels use a consistent base size for each artwork format. A narrow partial month may use a smaller label or omit it. Turn off **Month labels** for an unlabeled mosaic.
 
 Demo data uses New York time. The Google source uses the primary calendar’s time zone, falling back to the browser time zone when needed. Whole-hour controls apply to both sources. All-day entries stay in the data model and are omitted from timed artwork.
 
 ## Privacy and data availability
 
-Tokens, calendar selections, and fetched events live in memory. The browser requests event identifiers, status, time bounds, and color references directly from Google. It does not request event titles, descriptions, locations, or attendees. Calendar data is never logged or sent to an application server or analytics service. Returning home or switching to demo data keeps the Google session in memory until disconnect, expiry, or a page reload. When configured, the page loads Google’s sign-in script to prepare the connection button. Calendar API calls require an authorized session, and event requests start only in the connected studio.
+Tokens, calendar selections, and fetched events live in memory. The browser requests event identifiers, status, time bounds, and color references directly from Google. It does not request event titles, descriptions, locations, or attendees. Calendar data is never logged or sent to an application server or analytics service. Returning home or switching to demo data keeps the Google session in memory until disconnect, expiry, or a page reload. When configured, the page loads Google’s sign-in script to prepare the connection button. Calendar API calls require an authorized session. Event requests start only in the connected studio with valid dates.
 
 Google data is cached for the session. Reconnect to pick up changes made in Google Calendar. If every selected calendar fails to load, retry event retrieval to re-enable downloads. Calendars with only free/busy access cannot supply events for the mosaic.
 

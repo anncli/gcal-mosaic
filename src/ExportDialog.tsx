@@ -1,10 +1,12 @@
+import type { Period } from './dates'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { exportFormats, getExportArtworkConfig, getExportCopy, getExportLayout, paintExport } from './mosaic/export'
+import { exportFormats, getExportArtworkConfig, getExportCopy, getExportFilename, getExportLayout, paintExport } from './mosaic/export'
 import type { ExportCopy, ExportFormat } from './mosaic/export'
 import { calculateMosaic } from './mosaic/geometry'
 import type { CalendarEvent, MosaicConfig, RenderableRectangle } from './mosaic/types'
 
 interface ExportDialogProps {
+  period: Period
   config: MosaicConfig
   events: readonly CalendarEvent[]
   rectangles: readonly RenderableRectangle[]
@@ -12,7 +14,7 @@ interface ExportDialogProps {
   onClose: () => void
 }
 
-export function ExportDialog({ config, events, rectangles, available, onClose }: ExportDialogProps) {
+export function ExportDialog({ period, config, events, rectangles, available, onClose }: ExportDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [format, setFormat] = useState<ExportFormat>('raw')
@@ -25,10 +27,12 @@ export function ExportDialog({ config, events, rectangles, available, onClose }:
   const [downloadError, setDownloadError] = useState(false)
   const edits = format === 'gallery' ? galleryEdits : storyEdits
   const setEdits = format === 'gallery' ? setGalleryEdits : setStoryEdits
-  const copy = getExportCopy(config.year, edits)
+  const copy = useMemo(() => getExportCopy(period, format === 'notion' ? undefined : edits), [period, format, edits])
   const hasCopy = Boolean(copy.title.trim() || copy.subtitle.trim())
-  const layout = useMemo(() => getExportLayout(format, hasCopy, showBrandCredit), [format, hasCopy, showBrandCredit])
-  const previewTitle = layout.frame ? copy.title.trim() : layout.captionPlate ? String(config.year) : ''
+  const { range, monthColumns } = config
+  const layout = useMemo(() => getExportLayout(format, { range, monthColumns }, hasCopy, showBrandCredit),
+    [format, range, monthColumns, hasCopy, showBrandCredit])
+  const previewTitle = layout.frame || layout.captionPlate ? copy.title.trim() : ''
   const artworkConfig = useMemo(() => getExportArtworkConfig(config, layout), [config, layout])
   const artworkRectangles = useMemo(() => (
     artworkConfig === config ? rectangles : calculateMosaic(events, artworkConfig)
@@ -45,9 +49,14 @@ export function ExportDialog({ config, events, rectangles, available, onClose }:
       setRenderError(true)
       return
     }
-    paintExport(context, layout, artworkConfig, artworkRectangles, edits)
+    paintExport(context, layout, artworkConfig, artworkRectangles, copy)
     setRenderError(false)
-  }, [layout, artworkConfig, artworkRectangles, edits])
+  }, [layout, artworkConfig, artworkRectangles, copy])
+
+  function closeDialog() {
+    dialogRef.current?.close()
+    onClose()
+  }
 
   async function download() {
     const canvas = canvasRef.current
@@ -61,7 +70,7 @@ export function ExportDialog({ config, events, rectangles, available, onClose }:
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `gcal-mosaic-${config.year}-${format}.png`
+      link.download = getExportFilename(period, format)
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -74,10 +83,18 @@ export function ExportDialog({ config, events, rectangles, available, onClose }:
   }
 
   return (
-    <dialog ref={dialogRef} className="export-dialog" aria-labelledby="export-heading" onClose={onClose}>
+    <dialog
+      ref={dialogRef}
+      className="export-dialog"
+      aria-labelledby="export-heading"
+      onCancel={(event) => {
+        event.preventDefault()
+        closeDialog()
+      }}
+    >
       <div className="export-header">
         <h2 id="export-heading">Download artwork</h2>
-        <button type="button" className="export-secondary" onClick={() => dialogRef.current?.close()}>Close</button>
+        <button type="button" className="export-secondary" onClick={closeDialog}>Close</button>
       </div>
       <div className="export-body">
         <div className="export-options">

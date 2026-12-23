@@ -1,3 +1,5 @@
+import type { DateRange } from '../dates'
+
 export interface CalendarMetadata {
   id: string
   name: string
@@ -18,7 +20,7 @@ export type TimeMode = 'clock' | 'compressed'
 export type BackgroundStyle = 'solid' | 'textured'
 
 export interface MosaicConfig {
-  year: number
+  range: DateRange
   timeZone: string
   calendarIds: readonly string[]
   visibleStartHour: number
@@ -29,6 +31,8 @@ export interface MosaicConfig {
   /** The fraction of each gap retained in compressed mode, from 0 to 1. Defaults to 0.2. */
   unoccupiedTimeScale?: number
   monthColumns: number
+  /** Consecutive day counts when rows are planned independently of month columns. */
+  dayRows?: readonly number[]
   width: number
   height: number
   backgroundColor: string

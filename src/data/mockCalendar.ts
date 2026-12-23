@@ -1,3 +1,5 @@
+import { rangeWindow } from '../dates'
+import type { DateRange } from '../dates'
 import { DateTime } from 'luxon'
 import type { CalendarEvent, CalendarMetadata } from '../mosaic/types'
 
@@ -21,7 +23,7 @@ function seededRandom(seed: number) {
   }
 }
 
-export function generateMockEvents(year: number): CalendarEvent[] {
+function generateMockYear(year: number): CalendarEvent[] {
   const random = seededRandom(year)
   const start = DateTime.fromObject({ year, month: 1, day: 1 }, { zone: mockTimeZone })
   const end = start.plus({ years: 1 })
@@ -102,5 +104,20 @@ export function generateMockEvents(year: number): CalendarEvent[] {
     }
   }
 
+  return events
+}
+
+export function generateMockEvents(range: DateRange): CalendarEvent[] {
+  const { start, end } = rangeWindow(range, mockTimeZone)
+  const startMs = start.toMillis()
+  const endMs = end.toMillis()
+  const events: CalendarEvent[] = []
+  // Include the preceding year when its New Year's Eve events can reach this range.
+  const firstYear = start.month === 1 && start.day === 1 ? start.year - 1 : start.year
+  for (let year = Math.max(1, firstYear); year <= Number(range.end.slice(0, 4)); year++) {
+    for (const event of generateMockYear(year)) {
+      if (event.startMs < endMs && event.endMs > startMs) events.push(event)
+    }
+  }
   return events
 }

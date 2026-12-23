@@ -1,3 +1,4 @@
+import type { DateRange } from '../dates'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarEvent } from '../mosaic/types'
 import { loadGoogleIdentity, requestGoogleGrant, revokeGoogleGrant } from './googleAuth'
@@ -18,14 +19,17 @@ interface Session {
 }
 
 interface EventResult {
-  year: number
+  range: DateRange
+  timeZone: string
   calendarIds: readonly string[]
   events: CalendarEvent[]
   missingLabels: boolean
   failedCount: number
 }
 
-export function useGoogleCalendar(enabled: boolean, year: number) {
+export function useGoogleCalendar(enabled: boolean, range: DateRange | null) {
+  const start = range?.start
+  const end = range?.end
   const [identity, setIdentity] = useState<Identity>()
   const [identityError, setIdentityError] = useState(false)
   const [identityAttempt, retryIdentity] = useState(0)
@@ -87,7 +91,8 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
   }, [session, catalogAttempt])
 
   useEffect(() => {
-    if (!enabled || !session || !calendars || calendarIds.length === 0) return
+    if (!enabled || !session || !calendars || !start || !end || calendarIds.length === 0) return
+    const requestedRange = { start, end }
     const selected = new Set(calendarIds)
     const included = calendars.filter(({ id }) => selected.has(id))
     let current = true
@@ -100,7 +105,7 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
       const parallelCalendars = 4
       for (let i = 0; i < included.length && current && sessionRef.current === session; i += parallelCalendars) {
         const batch = await Promise.allSettled(included.slice(i, i + parallelCalendars).map((calendar) =>
-          session.provider.loadEvents(calendar, year, timeZone),
+          session.provider.loadEvents(calendar, requestedRange, timeZone),
         ))
         for (const item of batch) {
           if (item.status === 'fulfilled') {
@@ -111,12 +116,12 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
           }
         }
       }
-      if (current && sessionRef.current === session) setResult({ year, calendarIds, events, missingLabels, failedCount })
+      if (current && sessionRef.current === session) setResult({ range: requestedRange, timeZone, calendarIds, events, missingLabels, failedCount })
     }
 
     void load()
     return () => { current = false }
-  }, [enabled, session, calendars, calendarIds, year, timeZone, eventAttempt])
+  }, [enabled, session, calendars, calendarIds, start, end, timeZone, eventAttempt])
 
   async function connect() {
     if (!clientId || !identity || sessionRef.current || authorizing || disconnecting) return false
@@ -151,7 +156,8 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
     if (!revoked) setAuthNotice('Disconnected locally. To remove access in Google, use your Google Account settings.')
   }
 
-  const currentResult = result?.year === year && result.calendarIds === calendarIds ? result : undefined
+  const currentResult = result && result.range.start === start && result.range.end === end
+    && result.timeZone === timeZone && result.calendarIds === calendarIds ? result : undefined
 
   return {
     configured: Boolean(clientId),
@@ -172,7 +178,7 @@ export function useGoogleCalendar(enabled: boolean, year: number) {
     loadingCatalog: Boolean(session && !calendars && !catalogError),
     catalogError,
     retryCatalog: () => { setCatalogError(false); retryCatalog((attempt) => attempt + 1) },
-    loadingEvents: Boolean(enabled && session && calendars && calendarIds.length && !currentResult),
+    loadingEvents: Boolean(enabled && range && session && calendars && calendarIds.length && !currentResult),
     events: currentResult?.events ?? noEvents,
     missingLabels: currentResult?.missingLabels ?? false,
     failedCount: currentResult?.failedCount ?? 0,

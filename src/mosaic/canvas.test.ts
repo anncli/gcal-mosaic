@@ -1,3 +1,4 @@
+import { presetPeriod } from '../dates'
 import { describe, expect, it } from 'vitest'
 import { paintMosaic } from './canvas'
 import { defaultMosaicSettings } from './config'
@@ -6,9 +7,9 @@ import type { CalendarEvent, MosaicConfig, RenderableRectangle } from './types'
 
 type DrawCall =
   | { kind: 'rect'; color: string; x: number; y: number; width: number; height: number }
-  | { kind: 'outline' | 'label'; color: string; text: string; x: number; y: number }
+  | { kind: 'outline' | 'label'; color: string; text: string; x: number; y: number; font: string }
 
-const config: MosaicConfig = { ...defaultMosaicSettings, year: 2026, timeZone: 'UTC', calendarIds: ['test'] }
+const config: MosaicConfig = { ...defaultMosaicSettings, range: presetPeriod('calendar', 2026).range, timeZone: 'UTC', calendarIds: ['test'] }
 const eventColor = '#C00087'
 const eventRect: RenderableRectangle = { color: eventColor, x: 0, y: 0, width: 0.5, height: 0.5 }
 
@@ -18,14 +19,18 @@ function paint(settings: MosaicConfig, rectangles: readonly RenderableRectangle[
     canvas: { width, height },
     fillStyle: '',
     strokeStyle: '',
+    font: '',
+    measureText(text: string) {
+      return { width: Number.parseFloat(this.font.split(' ')[1]) * text.length * 0.6 }
+    },
     fillRect(x: number, y: number, width: number, height: number) {
       calls.push({ kind: 'rect', color: this.fillStyle, x, y, width, height })
     },
     strokeText(text: string, x: number, y: number) {
-      calls.push({ kind: 'outline', color: this.strokeStyle, text, x, y })
+      calls.push({ kind: 'outline', color: this.strokeStyle, text, x, y, font: this.font })
     },
     fillText(text: string, x: number, y: number) {
-      calls.push({ kind: 'label', color: this.fillStyle, text, x, y })
+      calls.push({ kind: 'label', color: this.fillStyle, text, x, y, font: this.font })
     },
     save() {},
     restore() {},
@@ -59,9 +64,11 @@ describe('mosaic presentation', () => {
     const calls = paint(config, [eventRect])
     const labels = calls.filter((call): call is Exclude<DrawCall, { kind: 'rect' }> => call.kind === 'label')
     expect(labels.map(({ text }) => text)).toEqual(['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'])
+    const startsInDays = [1, 32, 60, 0.5, 30.5, 61.5, 0, 31, 62, 0, 31, 61]
     for (const [index, label] of labels.entries()) {
-      expect(label.x - labels[0].x).toBeCloseTo(index % 3 * 120)
-      expect(label.y - labels[0].y).toBeCloseTo(Math.floor(index / 3) * 120)
+      expect(label.x).toBeCloseTo(startsInDays[index] * 360 / 92 + 7.14)
+      expect(label.y).toBeCloseTo(Math.floor(index / 3) * 120 + 7.14)
+      expect(Number.parseFloat(label.font.split(' ')[1])).toBeCloseTo(10.2)
     }
     expect(labels[0].x).toBeGreaterThan(0)
     expect(labels[0].y).toBeGreaterThan(0)
@@ -101,7 +108,7 @@ describe('mosaic presentation', () => {
 
   it('uses the same pattern for different dates, time modes and month layouts', () => {
     const settings = { ...config, backgroundStyle: 'textured', showMonthLabels: false } as const
-    expect(paint({ ...settings, year: 2024, timeMode: 'compressed', monthColumns: 4 })).toEqual(paint(settings))
+    expect(paint({ ...settings, range: presetPeriod('calendar', 2024).range, timeMode: 'compressed', monthColumns: 4 })).toEqual(paint(settings))
   })
 
   it('keeps the same block boundaries and tones across draws and backing resolutions', () => {
@@ -139,4 +146,36 @@ describe('mosaic presentation', () => {
     expect(texturedCalls.slice(1, eventIndex).every(({ kind }) => kind === 'rect')).toBe(true)
     expect(texturedCalls[eventIndex + 1].kind).toBe('outline')
   })
+})
+
+it('keeps five-month labels at the annual font size and centers April and May', () => {
+  const labels = paint({ ...config, range: presetPeriod('spring', 2027).range })
+    .filter((call): call is Exclude<DrawCall, { kind: 'rect' }> => call.kind === 'label')
+  expect(labels.map(({ text }) => text)).toEqual(['JAN', 'FEB', 'MAR', 'APR', 'MAY'])
+  expect(labels[3].x - labels[0].x).toBeCloseTo(14.5 * 360 / 90)
+  expect(labels[4].x - labels[3].x).toBeCloseTo(30 * 360 / 90)
+  expect(labels[4].y - labels[0].y).toBeCloseTo(240)
+  expect(labels.every(({ font }) => Number.parseFloat(font.split(' ')[1]) === 120 * 0.085)).toBe(true)
+})
+
+it('fits a narrow label and omits any month too narrow for legible text', () => {
+  const labels = paint({
+    ...config, monthColumns: 2, range: { start: '2026-04-28', end: '2026-06-01' },
+  }).filter((call): call is Exclude<DrawCall, { kind: 'rect' }> => call.kind === 'label')
+  expect(labels.map(({ text }) => text)).toEqual(['APR', 'MAY'])
+  const [apr, may] = labels.map(({ font }) => Number.parseFloat(font.split(' ')[1]))
+  expect(apr).toBeLessThan(may)
+  expect(apr).toBeGreaterThanOrEqual(may * 0.65)
+  const width = 3 * 360 / 61
+  const aprilRight = (61 - 34) * 360 / 61 / 2 + width
+  expect(labels[0].x + 1.9 * apr).toBeLessThan(aprilRight)
+})
+
+it('uses a readable cover label size and omits only regions that cannot fit', () => {
+  const labels = paint({
+    ...config, width: 2400, height: 600, dayRows: [124],
+    range: { start: '2026-04-30', end: '2026-08-31' },
+  }, [], 2400, 600).filter((call): call is Exclude<DrawCall, { kind: 'rect' }> => call.kind === 'label')
+  expect(labels.map(({ text }) => text)).toEqual(['MAY', 'JUN', 'JUL', 'AUG'])
+  expect(labels.every(({ font }) => Number.parseFloat(font.split(' ')[1]) === 30)).toBe(true)
 })
