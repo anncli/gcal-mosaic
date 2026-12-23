@@ -3,16 +3,17 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { generateMockEvents, mockCalendars, mockTimeZone } from './data/mockCalendar'
 import { useGoogleCalendar } from './data/useGoogleCalendar'
 import { paintMosaic } from './mosaic/canvas'
+import { defaultMosaicSettings } from './mosaic/config'
 import { calculateMosaic } from './mosaic/geometry'
-import type { MosaicConfig, RenderableRectangle, TimeMode } from './mosaic/types'
+import type { BackgroundStyle, MosaicConfig, RenderableRectangle, TimeMode } from './mosaic/types'
 
-const layouts = [
-  { label: '3:4', width: 3, height: 4 },
-  { label: '2:3', width: 2, height: 3 },
-]
 const timeModes = [
   { value: 'clock', label: 'Clock time' },
   { value: 'compressed', label: 'Compressed' },
+] as const
+const backgroundStyles = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'textured', label: 'Textured' },
 ] as const
 const sources = [
   { value: 'demo', label: 'Demo data' },
@@ -92,11 +93,12 @@ export function App() {
   const [yearInput, setYearInput] = useState(String(year))
   const [source, setSource] = useState<'demo' | 'google'>('demo')
   const [demoCalendarIds, setDemoCalendarIds] = useState(() => mockCalendars.map(({ id }) => id))
-  const [visibleStartHour, setVisibleStartHour] = useState(7)
-  const [visibleEndHour, setVisibleEndHour] = useState(23)
-  const [timeMode, setTimeMode] = useState<TimeMode>('clock')
-  const [layout, setLayout] = useState(layouts[0])
-  const [backgroundColor, setBackgroundColor] = useState('#F3EFE6')
+  const [visibleStartHour, setVisibleStartHour] = useState(defaultMosaicSettings.visibleStartHour)
+  const [visibleEndHour, setVisibleEndHour] = useState(defaultMosaicSettings.visibleEndHour)
+  const [timeMode, setTimeMode] = useState<TimeMode>(defaultMosaicSettings.timeMode)
+  const [backgroundStyle, setBackgroundStyle] = useState<BackgroundStyle>(defaultMosaicSettings.backgroundStyle)
+  const [backgroundColor, setBackgroundColor] = useState(defaultMosaicSettings.backgroundColor)
+  const [showMonthLabels, setShowMonthLabels] = useState<boolean>(defaultMosaicSettings.showMonthLabels)
 
   const usingGoogle = source === 'google'
   const google = useGoogleCalendar(usingGoogle, year)
@@ -109,19 +111,22 @@ export function App() {
   const sourceLabel = usingGoogle
     ? google.connected ? 'Connected Google Calendar' : 'Google Calendar'
     : 'Synthetic calendar data'
-  const config = useMemo<MosaicConfig>(() => ({
+  const geometryConfig = useMemo<MosaicConfig>(() => ({
+    ...defaultMosaicSettings,
     year,
     timeZone,
     calendarIds,
     visibleStartHour,
     visibleEndHour,
     timeMode,
-    monthColumns: 3,
-    width: layout.width,
-    height: layout.height,
+  }), [year, timeZone, calendarIds, visibleStartHour, visibleEndHour, timeMode])
+  const rectangles = useMemo(() => calculateMosaic(events, geometryConfig), [events, geometryConfig])
+  const config = useMemo<MosaicConfig>(() => ({
+    ...geometryConfig,
     backgroundColor,
-  }), [year, timeZone, calendarIds, visibleStartHour, visibleEndHour, timeMode, layout, backgroundColor])
-  const rectangles = useMemo(() => calculateMosaic(events, config), [events, config])
+    backgroundStyle,
+    showMonthLabels,
+  }), [geometryConfig, backgroundColor, backgroundStyle, showMonthLabels])
 
   let previewStatus = `${year} mosaic`
   if (usingGoogle && !google.connected) previewStatus = 'Connect Google Calendar to preview'
@@ -152,7 +157,7 @@ export function App() {
 
       <main className="page-width">
         <div className="intro">
-          <h1>A year in color</h1>
+          <h1>your time in color</h1>
           <p>Explore a year of calendar events as a continuous mosaic.</p>
         </div>
 
@@ -166,73 +171,9 @@ export function App() {
           />
 
           <section className="settings" aria-label="Mosaic settings">
-            <fieldset className="settings-group">
-              <legend>Time range</legend>
-              <div className="year-label">
-                <label htmlFor="year">Year</label>
-                <span id="year-range">{minYear}–{maxYear}</span>
-              </div>
-              <input
-                id="year"
-                type="number"
-                min={minYear}
-                max={maxYear}
-                value={yearInput}
-                aria-describedby="year-range"
-                onChange={(event) => updateYear(event.currentTarget.value)}
-                onBlur={() => setYearInput(String(year))}
-              />
-
-              <div className="hours" role="group" aria-label="Visible hours">
-                <label>
-                  Start hour
-                  <span className="select-wrap">
-                    <select value={visibleStartHour} onChange={(event) => setVisibleStartHour(Number(event.currentTarget.value))}>
-                      {hours.slice(0, visibleEndHour).map((hour) => (
-                        <option key={hour} value={hour}>{formatHour(hour)}</option>
-                      ))}
-                    </select>
-                  </span>
-                </label>
-                <label>
-                  End hour
-                  <span className="select-wrap">
-                    <select value={visibleEndHour} onChange={(event) => setVisibleEndHour(Number(event.currentTarget.value))}>
-                      {hours.slice(visibleStartHour + 1).map((hour) => (
-                        <option key={hour} value={hour}>{formatHour(hour)}</option>
-                      ))}
-                    </select>
-                  </span>
-                </label>
-              </div>
-
-              <div className="time-mode" role="radiogroup" aria-labelledby="time-mode-label" aria-describedby="time-mode-description">
-                <span id="time-mode-label">Time rendering</span>
-                <div className="segmented-control">
-                  {timeModes.map(({ value, label }) => (
-                    <label key={value}>
-                      <input
-                        type="radio"
-                        name="time-mode"
-                        value={value}
-                        checked={timeMode === value}
-                        onChange={() => setTimeMode(value)}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-                <p id="time-mode-description" className="setting-description">
-                  {timeMode === 'clock'
-                    ? 'Event positions and heights follow actual start times and durations.'
-                    : 'Shortens gaps. Each day has its own scale for event positions and heights.'}
-                </p>
-              </div>
-            </fieldset>
-
             <fieldset className="settings-group calendar-group">
-              <legend>Calendars</legend>
-              <div className="segmented-control" role="radiogroup" aria-label="Calendar data source">
+              <legend>Calendar</legend>
+              <div className="segmented-control calendar-source" role="radiogroup" aria-label="Calendar data source">
                 {sources.map(({ value, label }) => (
                   <label key={value}>
                     <input type="radio" name="source" value={value} checked={source === value} onChange={() => setSource(value)} />
@@ -278,6 +219,20 @@ export function App() {
                   )}
                 </div>
               )}
+              <div className="year-label">
+                <label htmlFor="year">Year</label>
+                <span id="year-range">{minYear}–{maxYear}</span>
+              </div>
+              <input
+                id="year"
+                type="number"
+                min={minYear}
+                max={maxYear}
+                value={yearInput}
+                aria-describedby="year-range"
+                onChange={(event) => updateYear(event.currentTarget.value)}
+                onBlur={() => setYearInput(String(year))}
+              />
               {calendars.length > 0 && (
                 <div className="calendar-actions">
                   <button type="button" disabled={calendarIds.length === calendars.length} onClick={() => setCalendarIds(calendars.map(({ id }) => id))}>Select all</button>
@@ -300,27 +255,49 @@ export function App() {
               ))}
             </fieldset>
 
-            <fieldset className="settings-group canvas-group">
-              <legend>Canvas</legend>
-              <div role="group" aria-labelledby="aspect-label">
-                <span id="aspect-label">Aspect ratio</span>
+            <fieldset className="settings-group">
+              <legend>Artwork</legend>
+              <div role="radiogroup" aria-labelledby="time-mode-label" aria-describedby="time-mode-description">
+                <span id="time-mode-label">Time rendering</span>
                 <div className="segmented-control">
-                  {layouts.map((option) => (
-                    <label key={option.label}>
+                  {timeModes.map(({ value, label }) => (
+                    <label key={value}>
                       <input
                         type="radio"
-                        name="ratio"
-                        value={option.label}
-                        checked={layout === option}
-                        onChange={() => setLayout(option)}
+                        name="time-mode"
+                        value={value}
+                        checked={timeMode === value}
+                        onChange={() => setTimeMode(value)}
                       />
-                      <span>{option.label}</span>
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p id="time-mode-description" className="setting-description">
+                  {timeMode === 'clock'
+                    ? 'Event positions and heights follow actual start times and durations.'
+                    : 'Shortens gaps. Each day has its own scale for event positions and heights.'}
+                </p>
+              </div>
+              <div className="background-style" role="radiogroup" aria-labelledby="background-style-label">
+                <span id="background-style-label">Background style</span>
+                <div className="segmented-control">
+                  {backgroundStyles.map(({ value, label }) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name="background-style"
+                        value={value}
+                        checked={backgroundStyle === value}
+                        onChange={() => setBackgroundStyle(value)}
+                      />
+                      <span>{label}</span>
                     </label>
                   ))}
                 </div>
               </div>
               <label className="background-option">
-                Background
+                Background color
                 <span className="color-value">
                   <input
                     type="color"
@@ -330,7 +307,40 @@ export function App() {
                   <span aria-hidden="true">{backgroundColor.toUpperCase()}</span>
                 </span>
               </label>
+              <label className="month-label-option">
+                Month labels
+                <input type="checkbox" checked={showMonthLabels} onChange={(event) => setShowMonthLabels(event.currentTarget.checked)} />
+              </label>
             </fieldset>
+
+            <details className="advanced-settings">
+              <summary>
+                Advanced settings
+                <span>{formatHour(visibleStartHour)}–{formatHour(visibleEndHour)}</span>
+              </summary>
+              <div className="hours" role="group" aria-label="Visible hours">
+                <label>
+                  Start hour
+                  <span className="select-wrap">
+                    <select value={visibleStartHour} onChange={(event) => setVisibleStartHour(Number(event.currentTarget.value))}>
+                      {hours.slice(0, visibleEndHour).map((hour) => (
+                        <option key={hour} value={hour}>{formatHour(hour)}</option>
+                      ))}
+                    </select>
+                  </span>
+                </label>
+                <label>
+                  End hour
+                  <span className="select-wrap">
+                    <select value={visibleEndHour} onChange={(event) => setVisibleEndHour(Number(event.currentTarget.value))}>
+                      {hours.slice(visibleStartHour + 1).map((hour) => (
+                        <option key={hour} value={hour}>{formatHour(hour)}</option>
+                      ))}
+                    </select>
+                  </span>
+                </label>
+              </div>
+            </details>
           </section>
         </div>
       </main>

@@ -172,6 +172,7 @@ legend {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.4rem;
+  margin-top: 0.8rem;
 }
 
 .year-label span { color: var(--muted); font-size: 0.72rem; }
@@ -251,7 +252,7 @@ select {
   cursor: pointer;
 }
 
-.calendar-option input {
+.calendar-option input, .month-label-option input {
   width: 0.95rem;
   height: 0.95rem;
   margin: 0 0.1rem 0 0;
@@ -267,7 +268,7 @@ select {
 
 .calendar-option input, .calendar-swatch { flex-shrink: 0; }
 
-.time-mode { margin-top: 0.8rem; }
+.background-style { margin-top: 0.85rem; }
 
 .setting-description {
   margin: 0.5rem 0 0;
@@ -321,13 +322,44 @@ select {
   outline-offset: 1px;
 }
 
-.background-option {
+.calendar-source {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 0.78rem;
+}
+
+.calendar-source span {
+  height: 100%;
+  padding: 0.1rem 0.3rem;
+  text-align: center;
+}
+
+.calendar-source input:checked + span { font-weight: 600; }
+
+.background-option, .month-label-option {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.85rem;
   cursor: pointer;
+}
+
+.month-label-option input { margin: 0; }
+
+.advanced-settings {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.advanced-settings summary { cursor: pointer; font-weight: 650; }
+
+.advanced-settings summary span {
+  float: right;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
 }
 
 .color-value {

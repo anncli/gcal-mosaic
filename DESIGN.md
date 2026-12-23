@@ -10,8 +10,8 @@ A calendar’s colors become the material for a piece of generative art, much li
 - Keep provider-specific data separate from the mosaic engine. Geometry takes normalized events and a render configuration and returns rectangles. The canvas renderer paints them using the supplied colors.
 - Arrange the months in chronological order and the dates in each month from left to right. Time runs downward. Preserve event order and relative occupied durations within each day’s visible window.
 - Clip timed events to each day and to the visible window. When events overlap, divide only the overlapping time side by side. A single active event fills the full day width.
-- Paint unscheduled time with the chosen background. Keep the default artwork free of gutters, month and day outlines, titles, dates, and labels. All-day entries stay available in the normalized input for later experiments.
-- Provide live controls for year, calendars, visible hours, time rendering mode, portrait aspect ratio, and background color. Both data sources share these controls and the browser preview.
+- Paint unscheduled time with the chosen solid or textured background. Use optional three-letter month labels and keep the composition continuous, with no gutters, region outlines, event titles, or dates. All-day entries stay available in the normalized input for later experiments.
+- Provide live controls for year, calendars, visible hours, time rendering mode, background style and color, and month labels. Both data sources share these controls and the browser preview.
 
 ## Architecture
 
@@ -22,8 +22,10 @@ A calendar’s colors become the material for a piece of generative art, much li
 | `src/data/googleAuth.ts` | Loads Google Identity Services when the Google source is selected and requests a short-lived token using the popup token model. |
 | `src/data/googleCalendar.ts` | Reads calendar and event data with restricted field masks, resolves colors, normalizes times, and caches results for the current grant. |
 | `src/data/useGoogleCalendar.ts` | Owns the connection, selection, expiry, retry and loading state for the Google source. |
-| `src/mosaic/geometry.ts` | Computes rectangles in logical canvas coordinates. Uses a half-open interval `[start, end)` with Unix-millisecond timestamps and derives the visible windows from civil dates in the configured time zone. |
-| `src/mosaic/canvas.ts` | Fills the canvas background and paints the rectangles. Shared edges round to the same backing pixel to avoid raster gaps. |
+| `src/mosaic/config.ts` | Defines shared presentation defaults and monthly region sizes. |
+| `src/mosaic/geometry.ts` | Computes event rectangles in logical canvas coordinates. Uses a half-open interval `[start, end)` with Unix-millisecond timestamps and derives the visible windows from civil dates in the configured time zone. |
+| `src/mosaic/canvas.ts` | Paints the background and optional texture, then events, then optional month labels. Shared rectangle edges round to the same backing pixel to avoid raster gaps. |
+| `src/mosaic/texture.ts` | Generates the continuous background blocks in normalized canvas coordinates and paints them in shades of the selected background color. |
 | `src/App.tsx` | Holds the playground settings, regenerates the preview, and sizes the backing canvas to the displayed dimensions and device pixel ratio. |
 
 Each clipped start or end can change the set of active events. Between those boundaries the day is divided into equal widths. Lanes are ordered by original event start, then end, calendar ID, and event ID. An event may shift lanes as others enter or leave. An event ending at the same instant another starts never overlaps it.
@@ -48,11 +50,18 @@ The cache is keyed by calendar, year, and rendering zone within a connection. Sw
 
 Compressed days have their own scales. Equal clock times can appear at different heights, and equal durations can produce different rectangle heights across days. The gap weight is configurable in the engine through `unoccupiedTimeScale` from 0 to 1. The playground exposes the mode selector and uses the default weight of `0.2`.
 
+## Artwork presentation
+
+The preview uses a 3:4 portrait canvas with twelve equal monthly regions in three columns and four rows. The geometry engine still accepts other canvas dimensions and column counts. **Calendar** groups source, connection, year, and calendars. **Artwork** groups the time mode, background, and month labels. **Advanced settings** starts collapsed and contains the visible-hour selectors. Both sources show 00:00–24:00 by default, with 24:00 meaning the following midnight.
+
+**Solid**, the default, fills the canvas with one color. **Textured** paints one continuous arrangement of vertical blocks across the entire canvas. Each column has a fixed seed that staggers its block boundaries independently, so individual blocks can extend across month rows. Four subtle RGB variations of the selected background color supply the tones. The pattern is defined in normalized canvas coordinates and scales to the backing resolution. It stays fixed across calendar selections and time modes, with the event rectangles painted on top.
+
+**Month labels** are on by default. The canvas draws JAN through DEC just inside the upper-left of their regions, above the event layer. Neutral lettering with a narrow light outline helps it stay readable on both light and dark areas. Label placement uses the same region sizes as event geometry, and switching labels off removes the annotation layer.
+
 ## Provisional rendering decisions
 
-- The preview starts at 3:4 with twelve equal regions in a 3-column by 4-row grid. The 2:3 option changes the canvas proportions and keeps the same monthly arrangement. The geometry also accepts a different column count.
 - Within each month its actual day count divides the full width. February’s day strips are a little wider than January’s, and leap-day years give February a 29th strip. There are no placeholder dates.
-- The sample calendar uses `America/New_York` regardless of browser location. The UI opens to the current year there and shares the selected year with Google mode. Both modes allow whole-hour windows, with 24:00 meaning the following midnight. Defaults are 07:00–23:00 and a warm off-white background (`#F3EFE6`).
+- The sample calendar uses `America/New_York` regardless of browser location. The UI opens to the current year there and shares the selected year with Google mode. The default base color is warm off-white (`#F3EFE6`).
 - A full clock-change day can span 23 or 25 hours. Both occurrences of a repeated hour are included when in view. For an ambiguous window boundary the earlier instant is used, and nonexistent clock times follow the time zone’s forward adjustment.
 - The canvas is sized for the live preview. Very thin or short rectangles can round to zero backing pixels. Event geometry retains fractional coordinates for future rendering at export sizes.
 

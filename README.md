@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the address Vite prints. The playground starts with the current year in New York and all five sample calendars selected. Change the year, calendar selection, visible hours, time rendering mode, aspect ratio, or background to redraw the preview immediately.
+Open the address Vite prints. The playground starts with the current year in New York and all five sample calendars selected. Use **Calendar** to choose the source, year, and included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Open **Advanced settings** to narrow the visible hours.
 
 ```sh
 npm test         # Run the Vitest suite once
@@ -43,7 +43,9 @@ React and TypeScript for the controls, Vite for local development and builds, CS
 
 ## Current status
 
-The playground generates a deterministic synthetic calendar in the browser for any year from 1900 to 2100. The five calendars include work, classes, exercise, social events, and holidays. The input has recurring schedules, seasonal changes, overlaps, overnight events, and all-day entries. The timed preview uses 07:00–23:00 by default and offers 3:4 and 2:3 portrait ratios.
+The playground generates a deterministic synthetic calendar in the browser for any year from 1900 to 2100. The five calendars include work, classes, exercise, social events, and holidays. The input has recurring schedules, seasonal changes, overlaps, overnight events, and all-day entries.
+
+Both sources use a 3:4 portrait canvas with three columns and four rows of months. Defaults are Clock time, the full day (00:00–24:00), a solid warm off-white background (`#F3EFE6`), and month labels. **Textured** paints a continuous pattern of narrow vertical blocks in subtle variations of the selected background color. The blocks run behind events and across month boundaries. Turn off **Month labels** for an unlabeled mosaic.
 
 Demo data uses New York time. The Google source uses the primary calendar’s time zone, falling back to the browser time zone when needed. Whole-hour controls apply to both sources. All-day entries stay in the data model and are omitted from timed artwork.
 

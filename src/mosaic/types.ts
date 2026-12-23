@@ -15,6 +15,7 @@ export interface CalendarEvent {
 }
 
 export type TimeMode = 'clock' | 'compressed'
+export type BackgroundStyle = 'solid' | 'textured'
 
 export interface MosaicConfig {
   year: number
@@ -31,6 +32,8 @@ export interface MosaicConfig {
   width: number
   height: number
   backgroundColor: string
+  backgroundStyle?: BackgroundStyle
+  showMonthLabels?: boolean
 }
 
 export interface RenderableRectangle {

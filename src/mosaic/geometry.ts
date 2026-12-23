@@ -1,7 +1,6 @@
 import { DateTime } from 'luxon'
+import { monthSize, monthsPerYear } from './config'
 import type { CalendarEvent, MosaicConfig, RenderableRectangle } from './types'
-
-const monthsPerYear = 12
 
 function localBoundary(date: DateTime, hour: number, timeZone: string) {
   const civilDate = hour === 24 ? date.plus({ days: 1 }) : date
@@ -61,8 +60,7 @@ export function calculateMosaic(
     && Number.isFinite(event.startMs) && Number.isFinite(event.endMs) && event.endMs > event.startMs,
   ).sort(compareEvents)
   const rectangles: RenderableRectangle[] = []
-  const monthWidth = width / monthColumns
-  const monthHeight = height / Math.ceil(monthsPerYear / monthColumns)
+  const { monthWidth, monthHeight } = monthSize(config)
   let nextEvent = 0
   let ongoing: CalendarEvent[] = []
 
