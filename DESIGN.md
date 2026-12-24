@@ -12,9 +12,9 @@ The app prepares Google Identity Services when a client ID is configured. A clic
 
 ## Public pages and release assets
 
-Vite emits the app at `index.html` and the independent policy at `privacy.html`, served at `/privacy` by the static host. The policy has no connection code, scripts, or Google embeds. The main document includes a static footer for the landing and studio views and a short project description for visitors with JavaScript disabled. Browser title changes distinguish those views. The favicon uses the mosaic brand mark, and the 1200 × 630 social image uses artwork rendered from the synthetic landing calendars. Build-time `PUBLIC_SITE_URL` attaches absolute social and canonical URLs once the operator confirms the domain.
+Vite emits the app at `index.html` and the independent policy at `privacy.html`, served at `/privacy` by Vercel’s clean HTML URLs. The policy has no connection code, scripts, or Google embeds. The main document includes a static footer for the landing and studio views and a short project description for visitors with JavaScript disabled. Browser title changes distinguish those views. The favicon uses the mosaic brand mark, and the 1200 × 630 social image uses artwork rendered from the synthetic landing calendars. At build time the canonical and social URLs use `PUBLIC_SITE_URL` when set, otherwise Vercel’s stable production hostname. The app and policy only serve static files on Vercel.
 
-[DEPLOYMENT.md](DEPLOYMENT.md) covers hosting and the review steps that require the operator's Google Cloud and DNS access.
+[DEPLOYMENT.md](DEPLOYMENT.md) covers the Vercel Hobby deployment, Google OAuth beta setup, and the DNS-level verification requirement for public OAuth.
 
 ## Architecture
 

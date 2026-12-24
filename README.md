@@ -1,12 +1,12 @@
 # GCal Mosaic
 
-[Deployment and OAuth verification](DEPLOYMENT.md) · [Privacy policy source](privacy.html)
+[Vercel Hobby setup and OAuth verification](DEPLOYMENT.md) · [Privacy policy source](privacy.html)
 
 GCal Mosaic turns the colors of your calendar into personal artwork. Explore demo data or connect Google Calendar, arrange events by clock time or compress the gaps, and download a high-resolution PNG.
 
 ## Run locally
 
-Use Node.js 22.12 or later and npm.
+Use Node.js 22.x (22.12 or newer) and npm.
 
 ```sh
 npm ci
@@ -72,4 +72,4 @@ Tokens, calendar selections, and fetched events live in memory. The browser requ
 
 Google data is cached for the session. Reconnect to pick up changes made in Google Calendar. If every selected calendar fails to load, retry event retrieval to re-enable downloads. Calendars with only free/busy access cannot supply events for the mosaic.
 
-See [DESIGN.md](DESIGN.md) for architecture, rendering rules, and export layouts, and [DEPLOYMENT.md](DEPLOYMENT.md) for static hosting, release configuration, and Google verification.
+See [DESIGN.md](DESIGN.md) for architecture, rendering rules, and export layouts, and [DEPLOYMENT.md](DEPLOYMENT.md) for Vercel Hobby setup, the assigned production URL, and the separate Google OAuth verification requirements.

@@ -38,15 +38,21 @@ function socialMetadata(publicUrl: string | undefined): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => ({
-  appType: 'mpa',
-  plugins: [react(), socialMetadata(loadEnv(mode, '.', 'PUBLIC_').PUBLIC_SITE_URL)],
-  build: {
-    rollupOptions: {
-      input: {
-        home: 'index.html',
-        privacy: 'privacy.html',
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', ['PUBLIC_SITE_URL', 'VERCEL_PROJECT_PRODUCTION_URL'])
+  const productionHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+  const publicUrl = env.PUBLIC_SITE_URL?.trim() || (productionHost ? `https://${productionHost}` : undefined)
+
+  return {
+    appType: 'mpa',
+    plugins: [react(), socialMetadata(publicUrl)],
+    build: {
+      rollupOptions: {
+        input: {
+          home: 'index.html',
+          privacy: 'privacy.html',
+        },
       },
     },
-  },
-}))
+  }
+})

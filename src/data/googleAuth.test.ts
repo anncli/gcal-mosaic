@@ -31,4 +31,17 @@ describe('Google authorization', () => {
 
     await expect(requestGoogleGrant(identity, 'mock-client')).rejects.toThrow('authorization window was closed')
   })
+
+  it('reports a popup launch failure without diagnosing a browser blocker', async () => {
+    const identity: Identity = {
+      initTokenClient: ({ error_callback }) => ({
+        requestAccessToken: () => error_callback({ type: 'popup_failed_to_open' }),
+      }),
+      revoke: vi.fn(),
+    }
+
+    await expect(requestGoogleGrant(identity, 'mock-client')).rejects.toThrow(
+      /^The Google authorization window could not open\. Open GCal Mosaic directly in your browser and try again\.$/,
+    )
+  })
 })
