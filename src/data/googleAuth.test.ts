@@ -41,7 +41,7 @@ describe('Google authorization', () => {
     }
 
     await expect(requestGoogleGrant(identity, 'mock-client')).rejects.toThrow(
-      /^The Google authorization window could not open\. Open GCal Mosaic directly in your browser and try again\.$/,
+      'GCal Mosaic has no ads, but ad blockers can interfere with Google sign-in. If you use one, try pausing it for this site and connecting again.',
     )
   })
 })

@@ -93,7 +93,7 @@ export function requestGoogleGrant(identity: GoogleIdentity, clientId: string) {
         },
         error_callback: ({ type }) => {
           reject(new Error(type === 'popup_failed_to_open'
-            ? 'The Google authorization window could not open. Open GCal Mosaic directly in your browser and try again.'
+            ? 'The Google sign-in window could not open. GCal Mosaic has no ads, but ad blockers can interfere with Google sign-in. If you use one, try pausing it for this site and connecting again.'
             : type === 'popup_closed' ? 'The Google authorization window was closed.' : 'Google authorization could not finish. Try again.'))
         },
       })
