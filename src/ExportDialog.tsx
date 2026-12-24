@@ -22,8 +22,21 @@ export function ExportDialog({ period, config, events, rectangles, available, on
   const [edits, setEdits] = useState<Partial<Record<ExportFormat, Partial<ExportCopy>>>>({})
   const [brandVisibility, setBrandVisibility] = useState<Partial<Record<ExportFormat, boolean>>>({})
   const [png, setPng] = useState<Blob | null>(null)
-  const [error, setError] = useState<'render' | 'encode' | 'download' | null>(null)
+  const [error, setError] = useState<'render' | 'encode' | 'download' | 'share' | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const [shareFailed, setShareFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+
+  const filename = getExportFilename(period, format)
+  const shareData = useMemo(() => {
+    const { userAgent, maxTouchPoints } = navigator
+    // iPadOS can use a desktop Safari user agent.
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent) ||
+      (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+    if (!png || shareFailed || !mobile || !navigator.share || !navigator.canShare) return null
+    const data = { files: [new File([png], filename, { type: 'image/png' })] }
+    return navigator.canShare(data) ? data : null
+  }, [filename, png, shareFailed])
 
   const notionConfig = useMemo(() => getExportArtworkConfig(config, getExportLayout('notion', config)), [config])
   const notionRectangles = useMemo(() => calculateMosaic(events, notionConfig), [events, notionConfig])
@@ -74,7 +87,7 @@ export function ExportDialog({ period, config, events, rectangles, available, on
     if (!available) return
 
     let current = true
-    // Prepare the current canvas before the download click so saving runs in the user's gesture.
+    // Prepare the current canvas before the tap so saving runs in the user's gesture.
     const timer = window.setTimeout(() => {
       try {
         canvas.toBlob((result) => {
@@ -97,15 +110,30 @@ export function ExportDialog({ period, config, events, rectangles, available, on
     onClose()
   }
 
-  function download() {
-    if (!png || !available) return
+  async function save() {
+    if (!png || !available || sharing) return
     setError(null)
+    if (shareData) {
+      setSharing(true)
+      try {
+        await navigator.share(shareData)
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) {
+          setShareFailed(true)
+          setError('share')
+        }
+      } finally {
+        setSharing(false)
+      }
+      return
+    }
+
     try {
       const url = URL.createObjectURL(png)
       const link = document.createElement('a')
       try {
         link.href = url
-        link.download = getExportFilename(period, format)
+        link.download = filename
         dialogRef.current?.appendChild(link)
         link.click()
       } finally {
@@ -122,6 +150,7 @@ export function ExportDialog({ period, config, events, rectangles, available, on
   const notice = !available ? 'Calendar data is unavailable for download.'
     : error === 'render' ? 'The export preview could not render.'
     : error === 'encode' ? 'The PNG could not be prepared.'
+    : error === 'share' ? 'The PNG could not be shared.'
     : error === 'download' ? 'The PNG could not be downloaded. Try again.'
     : ''
 
@@ -187,10 +216,10 @@ export function ExportDialog({ period, config, events, rectangles, available, on
         <button
           type="button"
           className="download-button"
-          onClick={retry ? () => setAttempt(attempt + 1) : download}
-          disabled={!available || (!retry && !png)}
+          onClick={retry ? () => setAttempt(attempt + 1) : save}
+          disabled={!available || sharing || (!retry && !png)}
         >
-          {retry ? 'Retry PNG' : preparing ? 'Preparing PNG…' : 'Download PNG'}
+          {retry ? 'Retry PNG' : preparing ? 'Preparing PNG…' : shareData ? 'Save image' : 'Download PNG'}
         </button>
       </div>
     </dialog>

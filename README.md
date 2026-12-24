@@ -40,7 +40,7 @@ Choose **Download** in the studio and select a format from thumbnails of your cu
 | Instagram story | 1080 × 1920 | 3:4 mosaic placed above center, with editable captions |
 | Notion cover | 2400 × 600 | All selected days in one full-width row with a lower-right caption |
 
-Choose **Download PNG** to save the same full-resolution image shown in the preview. The download action remains visible while you scroll the format and caption controls. The filename includes the period and format. Caption edits and branding choices reset when you close the dialog.
+Choose **Download PNG** to save the same full-resolution image shown in the preview. On mobile browsers that support PNG file sharing, **Save image** opens the device’s share sheet with that PNG so you can choose where to save it. The action remains visible while you scroll the format and caption controls. The filename includes the period and format. Caption edits and branding choices reset when you close the dialog.
 
 ## Connect Google Calendar
 
