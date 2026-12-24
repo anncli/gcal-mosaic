@@ -15,7 +15,7 @@ npm run dev
 
 Open the address Vite prints. The public privacy policy is available at `/privacy`. The landing page shows artwork generated from sample calendars. Choose **Try the demo** to open the Mosaic studio with the current year in New York and all five sample calendars selected, or **Connect your calendar** to open the studio with your own calendars.
 
-In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Collapse **Calendar** or **Artwork** when you need more space. Long lists show the first five calendars with a control to reveal the rest. On phones, the compact live preview and **Download** stay in reach while you scroll the settings. Open **Advanced settings** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
+In the studio, use **Calendar** to connect or disconnect, set the time period, and choose included calendars. **Artwork** controls the time mode, background style and color, and month labels. The preview redraws immediately. Collapse **Calendar** or **Artwork** when you need more space. Long lists show the first five calendars with a control to reveal the rest. On phones, the compact live preview and **Download** stay in reach while you scroll the settings. Open **Adjust time** in **Calendar** to narrow the visible hours. Select the GCal Mosaic wordmark to return home.
 
 ```sh
 npm test         # Run the Vitest suite once
@@ -25,7 +25,7 @@ npm run preview  # Serve the production build locally
 
 ## Time periods
 
-**Calendar year** is the default. The **Academic year** preset starts September 1 of the selected year and ends May 31 of the next year. **Fall semester** covers September through December, and **Spring semester** covers January through May. Open **Adjust dates** to change either date on a preset, or choose **Custom dates** to enter a range directly.
+**Calendar year** is the default. The **Academic year** preset starts September 1 of the selected year and ends May 31 of the next year. The year control shows both years and lets you edit the starting year. **Fall semester** covers September through December, and **Spring semester** covers January through May. Open **Adjust dates** to change either date on a preset, or choose **Custom dates** to enter a range directly.
 
 Start and end dates are inclusive. A range can cover up to 12 distinct calendar months, including partial months. The studio waits for valid dates before rendering or requesting events. Day strips share one width across the artwork. Custom dates and adjusted presets balance rows by the number of included days. Row breaks favor month boundaries and can fall within a month. Unmodified presets have fixed arrangements. Spring places three months above two centered months.
 

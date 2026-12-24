@@ -274,6 +274,34 @@ export function App() {
                       )}
                   </div>
                   <PeriodPicker selection={selection} onChange={setSelection} />
+                  <details className="period-adjustment">
+                    <summary>
+                      Adjust time
+                      <span>{formatHour(visibleStartHour)}–{formatHour(visibleEndHour)}</span>
+                    </summary>
+                    <div className="hours" role="group" aria-label="Visible hours">
+                      <label>
+                        Start hour
+                        <span className="select-wrap">
+                          <select value={visibleStartHour} onChange={(event) => setVisibleStartHour(Number(event.currentTarget.value))}>
+                            {hours.slice(0, visibleEndHour).map((hour) => (
+                              <option key={hour} value={hour}>{formatHour(hour)}</option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                      <label>
+                        End hour
+                        <span className="select-wrap">
+                          <select value={visibleEndHour} onChange={(event) => setVisibleEndHour(Number(event.currentTarget.value))}>
+                            {hours.slice(visibleStartHour + 1).map((hour) => (
+                              <option key={hour} value={hour}>{formatHour(hour)}</option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                    </div>
+                  </details>
                   {calendars.length > 0 && (
                     <div className="calendar-actions">
                       <button type="button" disabled={calendarIds.length === calendars.length} onClick={() => setCalendarIds(calendars.map(({ id }) => id))}>Select all</button>
@@ -362,35 +390,6 @@ export function App() {
                   <label className="month-label-option">
                     Month labels
                     <input type="checkbox" checked={showMonthLabels} onChange={(event) => setShowMonthLabels(event.currentTarget.checked)} />
-                  </label>
-                </div>
-              </details>
-
-              <details className="advanced-settings">
-                <summary>
-                  Advanced settings
-                  <span>{formatHour(visibleStartHour)}–{formatHour(visibleEndHour)}</span>
-                </summary>
-                <div className="hours" role="group" aria-label="Visible hours">
-                  <label>
-                    Start hour
-                    <span className="select-wrap">
-                      <select value={visibleStartHour} onChange={(event) => setVisibleStartHour(Number(event.currentTarget.value))}>
-                        {hours.slice(0, visibleEndHour).map((hour) => (
-                          <option key={hour} value={hour}>{formatHour(hour)}</option>
-                        ))}
-                      </select>
-                    </span>
-                  </label>
-                  <label>
-                    End hour
-                    <span className="select-wrap">
-                      <select value={visibleEndHour} onChange={(event) => setVisibleEndHour(Number(event.currentTarget.value))}>
-                        {hours.slice(visibleStartHour + 1).map((hour) => (
-                          <option key={hour} value={hour}>{formatHour(hour)}</option>
-                        ))}
-                      </select>
-                    </span>
                   </label>
                 </div>
               </details>

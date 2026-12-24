@@ -16,7 +16,7 @@ describe('export format selector', () => {
     for (const name of ['Raw mosaic', 'Gallery artwork', 'Instagram story', 'Notion cover']) {
       expect(html).toContain(name)
     }
-    for (const description of ['Full-bleed artwork', 'A framed, personal keepsake', 'Ready to share', 'A wide, decorative page cover']) {
+    for (const description of ['Full-bleed artwork', 'Gallery-style print', 'Ready to share', 'Cover for your Notion pages']) {
       expect(html).toContain(description)
     }
   })

@@ -71,12 +71,22 @@ export function PeriodPicker({ selection, onChange }: {
       </label>
       {kind === 'custom' ? dateInputs : (
         <>
-          <label className="period-year">
-            {kind === 'academic' ? 'Start year' : 'Year'}
-            <input type="number" min={minYear} max={maxYear} value={year} onChange={(event) =>
-              onChange({ kind, year: event.currentTarget.value })
-            } />
-          </label>
+          <div className="period-year">
+            <label htmlFor="period-start-year">{kind === 'academic' ? 'Academic year' : 'Year'}</label>
+            <div className={kind === 'academic' ? 'academic-year-value' : undefined}>
+              <input
+                id="period-start-year"
+                type="number"
+                min={minYear}
+                max={maxYear}
+                value={year}
+                aria-label={kind === 'academic' ? 'Academic year start' : undefined}
+                aria-describedby={kind === 'academic' && suggested ? 'period-end-year' : undefined}
+                onChange={(event) => onChange({ kind, year: event.currentTarget.value })}
+              />
+              {kind === 'academic' && suggested && <span id="period-end-year">–{suggested.range.end.slice(0, 4)}</span>}
+            </div>
+          </div>
           {suggested && (
             <details className="period-adjustment" key={kind}>
               <summary>Adjust dates <span>{period ? formatDateRange(range) : 'Check dates'}</span></summary>

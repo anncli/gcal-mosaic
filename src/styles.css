@@ -283,9 +283,21 @@ legend {
 .period-picker { margin-top: 0.8rem; }
 
 .period-year, .period-adjustment, .period-dates, .period-adjustment button { margin-top: 0.55rem; }
-.period-year, .period-dates label { display: block; }
+.period-dates label { display: block; }
 .period-dates { display: grid; gap: 0.55rem; }
 .period-year input, .period-dates input { display: block; margin-top: 0.35rem; }
+
+.academic-year-value {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.academic-year-value input { margin-top: 0; }
 
 .period-adjustment summary {
   cursor: pointer;
@@ -458,22 +470,6 @@ select {
 }
 
 .month-label-option input { margin: 0; }
-
-.advanced-settings {
-  margin-top: 1rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--line);
-}
-
-.advanced-settings summary { cursor: pointer; font-weight: 650; }
-
-.advanced-settings summary span {
-  float: right;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-}
 
 .color-value {
   display: flex;
@@ -725,8 +721,8 @@ body:has(.export-dialog[open]) { overflow: hidden; }
   .studio-download-desktop { display: none; }
 
   .settings { padding: 0.55rem 0.85rem; }
-  .settings-group + .settings-group, .advanced-settings { margin-top: 0.4rem; padding-top: 0.15rem; }
-  .settings-group > summary, .advanced-settings summary { min-height: 2.75rem; padding-block: 0.75rem; }
+  .settings-group + .settings-group { margin-top: 0.4rem; padding-top: 0.15rem; }
+  .settings-group > summary, .period-adjustment summary { min-height: 2.75rem; padding-block: 0.75rem; }
   .settings-content { margin-top: 0.2rem; padding-bottom: 0.45rem; }
   .calendar-option { padding-block: 0.45rem; }
   .calendar-option, .month-label-option, .background-option, .calendar-group button, .segmented-control span { min-height: 2.75rem; }

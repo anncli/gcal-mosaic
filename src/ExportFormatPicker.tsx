@@ -4,9 +4,9 @@ import type { ExportFormat } from './mosaic/export'
 
 export const formatOptions = [
   { format: 'raw', description: 'Full-bleed artwork' },
-  { format: 'gallery', description: 'A framed, personal keepsake' },
+  { format: 'gallery', description: 'Gallery-style print' },
   { format: 'story', description: 'Ready to share' },
-  { format: 'notion', description: 'A wide, decorative page cover' },
+  { format: 'notion', description: 'Cover for your Notion pages' },
 ] as const satisfies readonly { format: ExportFormat; description: string }[]
 
 type PaintThumbnail = (format: ExportFormat, canvas: HTMLCanvasElement) => void

@@ -70,7 +70,7 @@ Custom ranges and presets with adjusted dates target up to 92 included days per 
 
 All rows in a composition share a height and day width. Custom and adjusted layouts scale by the most included days in any row. Unmodified presets use the widest full-month row as their scale. Adjacent days meet without gutters, and rows narrower than the reference width are centered over the continuous background.
 
-**Calendar** groups connection actions, time period, and calendars. **Artwork** groups the time mode, background, and month labels. **Advanced settings** starts collapsed and contains the visible-hour selectors. Both sources show 00:00–24:00 by default, with 24:00 meaning the following midnight.
+**Calendar** groups connection actions, time period, and calendars. Its collapsed **Adjust time** control contains the visible-hour selectors and sits alongside **Adjust dates** for presets. The academic year control shows the editable start year and the following year. **Artwork** groups the time mode, background, and month labels. Both sources show 00:00–24:00 by default, with 24:00 meaning the following midnight.
 
 **Solid**, the default, fills the canvas with one color. **Textured** paints one continuous arrangement of vertical blocks across the entire canvas. Each column has a fixed seed that staggers its block boundaries independently, so individual blocks can extend across month rows. Four subtle RGB variations of the selected background color supply the tones. The pattern is defined in normalized canvas coordinates and scales to the backing resolution. It stays fixed across calendar selections and time modes, with the event rectangles painted on top.
 
